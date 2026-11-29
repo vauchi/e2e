@@ -3788,8 +3788,8 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vauchi-app"
-version = "0.111.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.111.0#e759c90626196778bddf492cb95909f0647592cb"
+version = "0.112.0"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.112.0#d00f35e418567fa02ecce46739024602bcab80b8"
 dependencies = [
  "base64",
  "flate2",
@@ -3808,8 +3808,8 @@ dependencies = [
 
 [[package]]
 name = "vauchi-contract"
-version = "0.102.0"
-source = "git+https://gitlab.com/vauchi/contract.git?tag=v0.102.0#dd4bb9199067ad9a971be47a1551ea18172cca63"
+version = "0.103.0"
+source = "git+https://gitlab.com/vauchi/contract.git?tag=v0.103.0#a59b922fe636acda6795fa97f3b777fcbbfd20a6"
 dependencies = [
  "serde",
  "serde_json",
@@ -3819,8 +3819,8 @@ dependencies = [
 
 [[package]]
 name = "vauchi-core"
-version = "0.111.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.111.0#e759c90626196778bddf492cb95909f0647592cb"
+version = "0.112.0"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.112.0#d00f35e418567fa02ecce46739024602bcab80b8"
 dependencies = [
  "argon2",
  "base64",
@@ -3855,10 +3855,11 @@ dependencies = [
  "url",
  "uuid",
  "vauchi-contract",
- "vauchi-protocol",
+ "vauchi-protocol 0.112.0",
  "webpki-roots",
  "winapi-util",
  "x25519-dalek",
+ "zenwebp",
  "zeroize",
 ]
 
@@ -3899,7 +3900,7 @@ dependencies = [
  "tracing-subscriber",
  "vauchi-app",
  "vauchi-core",
- "vauchi-protocol",
+ "vauchi-protocol 0.112.0",
  "vauchi-relay",
  "vt100",
  "zeroize",
@@ -3909,6 +3910,16 @@ dependencies = [
 name = "vauchi-protocol"
 version = "0.111.0"
 source = "git+https://gitlab.com/vauchi/core.git?tag=v0.111.0#e759c90626196778bddf492cb95909f0647592cb"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "vauchi-protocol"
+version = "0.112.0"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.112.0#d00f35e418567fa02ecce46739024602bcab80b8"
 dependencies = [
  "serde",
  "serde_json",
@@ -3946,7 +3957,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "uuid",
- "vauchi-protocol",
+ "vauchi-protocol 0.111.0",
  "webpki-roots",
  "x25519-dalek",
  "zeroize",
@@ -4135,6 +4146,12 @@ checksum = "1c1c8e20c8a38fc7d65abfe74eb7280e4aa667e8eec8bc84996d2874810748d9"
 dependencies = [
  "rustls-pki-types",
 ]
+
+[[package]]
+name = "whereat"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab90f361db038ba3135da12c938c328fb43a012992101879e3d6ebccb4d7eba8"
 
 [[package]]
 name = "winapi"
@@ -4471,6 +4488,18 @@ dependencies = [
  "quote",
  "syn 3.0.9",
  "synstructure 0.14.0",
+]
+
+[[package]]
+name = "zenwebp"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bd4e552d8a229e882e8899e406df54a3c8218e2fa5c5356fb9ccd16b02893ad5"
+dependencies = [
+ "byteorder-lite",
+ "hashbrown 0.16.1",
+ "thiserror 2.0.18",
+ "whereat",
 ]
 
 [[package]]
