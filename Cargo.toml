@@ -100,7 +100,7 @@ vauchi-core = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.112.0", ve
 toml = "0.9"
 
 # At RELAY_SHA in ci/pins.env, the commit the relay binary is built from.
-vauchi-relay = { git = "https://gitlab.com/vauchi/relay.git", rev = "f03f62efa36efa9492106338863c42c9729b59df" }
+vauchi-relay = { git = "https://gitlab.com/vauchi/relay.git", rev = "a8363b1da2bc1512c6521d23cc070672f4df9339" }
 
 # Signed OHTTP key records (#288): decoded in the e2e signed-key tests,
 # pinned to the Core tag above like vauchi-core.
