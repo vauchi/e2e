@@ -43,6 +43,8 @@ ignore = [
     # through cucumber and humantime-serde in this test harness, which ships
     # no binary. Remove together with core's entry (private#1274).
     "RUSTSEC-2026-0542",
+    # Owner-confirmed 2026-11-29 (ADR-086 decision 4), with core's entry.
+    { id = "RUSTSEC-2026-0620", reason = "issue=vauchi/private#1428; owner=maintainer; class=vulnerability; introduced=2026-11-29; review-by=2026-12-29; exit=the lockfile holds curve25519-dalek 5.1 or later (ed25519-dalek 3, x25519-dalek 3, ohttp 0.8, the spake2 fork); curve25519-dalek 4.1.3 compiles its AVX-512 backend only under a nightly rustc (build.rs, cfg nightly); e2e is a test harness that builds under the pinned 1.93.1 and ships no binary; no job here uses a nightly rustc" },
 ]
 
 [licenses]

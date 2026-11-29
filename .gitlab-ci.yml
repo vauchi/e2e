@@ -93,7 +93,10 @@ variables:
   #   RUSTSEC-2026-0555  rxing (QR decode); mirrors deny.toml (private#1274).
   #   RUSTSEC-2026-0542  humantime unmaintained, test harness only;
   #                      mirrors deny.toml (private#1274).
-  AUDIT_IGNORES: "--ignore RUSTSEC-2026-0543 --ignore RUSTSEC-2026-0555 --ignore RUSTSEC-2026-0542"
+  #   RUSTSEC-2026-0620  curve25519-dalek 4.1.3, AVX-512 backend. Mirrors
+  #                      deny.toml's entry: owner-confirmed, review-by
+  #                      2026-12-29, gone with the upgrade (private#1428).
+  AUDIT_IGNORES: "--ignore RUSTSEC-2026-0543 --ignore RUSTSEC-2026-0555 --ignore RUSTSEC-2026-0542 --ignore RUSTSEC-2026-0620"
   # GitLab Ultimate Security Configuration
   SAST_EXCLUDED_PATHS: "target/, scenarios/"
   SECRET_DETECTION_EXCLUDED_PATHS: "target/, scenarios/"
