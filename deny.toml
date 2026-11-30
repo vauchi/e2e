@@ -16,36 +16,58 @@ targets = [
 version = 2
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
-ignore = [
-    # rustls-pemfile is unmaintained — transitive via tungstenite/rustls-native-certs.
-    # No fix available until tungstenite updates. Tracked upstream.
-    "RUSTSEC-2025-0134",
-    # bincode v1 is unmaintained — transitive via vauchi-core. Migrate tracked upstream.
-    "RUSTSEC-2025-0141",
-    # aws-lc-sys CVEs — TLS-only usage via rustls, no direct crypto exposure.
-    # Fix: cargo update -p aws-lc-sys when patched version is released.
-    "RUSTSEC-2026-0044",
-    "RUSTSEC-2026-0045",
-    "RUSTSEC-2026-0046",
-    "RUSTSEC-2026-0047",
-    "RUSTSEC-2026-0048",
-    # rustls-webpki CRL matching logic — limited impact (requires compromised CA).
-    # Fix: cargo update -p rustls-webpki when patched version is released.
-    "RUSTSEC-2026-0049",
-    # chrono and chrono-tz are unmaintained (advisories, not vulnerabilities)
-    # — reached only through rxing, vauchi-core's QR decoder, which needs
-    # them for calendar-result parsing and Aztec; our QR-only decode calls
-    # neither.
-    # Remove together with core's entries (private#1274).
-    "RUSTSEC-2026-0543",
-    "RUSTSEC-2026-0555",
-    # humantime is unmaintained (advisory, not a vulnerability) — reached
-    # through cucumber and humantime-serde in this test harness, which ships
-    # no binary. Remove together with core's entry (private#1274).
-    "RUSTSEC-2026-0542",
-    # Owner-confirmed 2026-11-29 (ADR-086 decision 4), with core's entry.
-    { id = "RUSTSEC-2026-0620", reason = "issue=vauchi/private#1428; owner=maintainer; class=vulnerability; introduced=2026-11-29; review-by=2026-12-29; exit=the lockfile holds curve25519-dalek 5.1 or later (ed25519-dalek 3, x25519-dalek 3, ohttp 0.8, the spake2 fork); curve25519-dalek 4.1.3 compiles its AVX-512 backend only under a nightly rustc (build.rs, cfg nightly); e2e is a test harness that builds under the pinned 1.93.1 and ships no binary; no job here uses a nightly rustc" },
-]
+# Stale ignores fail; every exception is owned and expires (ADR-086
+# amendment 2026-11-29). Each reason starts with the fields
+# check-advisory-exceptions.py requires, then the evidence.
+unused-ignored-advisory = "deny"
+
+[[advisories.ignore]]
+id = "RUSTSEC-2025-0134"
+reason = """\
+  issue=vauchi/private#1422; owner=maintainer; class=warning; \
+  introduced=2026-02-03; review-by=2027-02-26; exit=relay parses PEM with \
+  rustls-pki-types and drops rustls-pemfile, and e2e pins that relay; \
+  rustls-pemfile unmaintained, reached only through vauchi-relay, which \
+  this test harness builds to run a relay; e2e ships no binary"""
+
+[[advisories.ignore]]
+id = "RUSTSEC-2026-0542"
+reason = """\
+  issue=vauchi/private#1274; owner=maintainer; class=warning; \
+  introduced=2026-11-17; review-by=2027-02-26; exit=e2e replaces humantime \
+  and humantime-serde, and cucumber moves off humantime; humantime \
+  unmaintained, a dependency of this test harness directly and through \
+  cucumber and humantime-serde; e2e ships no binary"""
+
+[[advisories.ignore]]
+id = "RUSTSEC-2026-0543"
+reason = """\
+  issue=vauchi/private#1274; owner=maintainer; class=warning; \
+  introduced=2026-11-17; review-by=2027-02-26; exit=rxing drops chrono, a \
+  vauchi fork does, or rqrr alone meets the decode-rate floor; chrono \
+  unmaintained, reached only through rxing, vauchi-core's QR decoder, \
+  which needs it for calendar-result parsing and Aztec; the QR-only decode \
+  path never calls either"""
+
+[[advisories.ignore]]
+id = "RUSTSEC-2026-0555"
+reason = """\
+  issue=vauchi/private#1274; owner=maintainer; class=warning; \
+  introduced=2026-11-17; review-by=2027-02-26; exit=rxing drops chrono-tz, \
+  a vauchi fork does, or rqrr alone meets the decode-rate floor; chrono-tz \
+  unmaintained, reached only through rxing, vauchi-core's QR decoder, next \
+  to chrono; the QR-only decode path never calls it"""
+
+[[advisories.ignore]]
+id = "RUSTSEC-2026-0620"
+reason = """\
+  issue=vauchi/private#1428; owner=maintainer; class=vulnerability; \
+  introduced=2026-11-29; review-by=2026-12-29; exit=the lockfile holds \
+  curve25519-dalek 5.1 or later (ed25519-dalek 3, x25519-dalek 3, ohttp \
+  0.8, the spake2 fork); curve25519-dalek 4.1.3, through vauchi-core \
+  v0.112.0, compiles its AVX-512 backend only under a nightly rustc \
+  (build.rs, cfg nightly); e2e, a test harness that ships no binary, \
+  builds under the pinned 1.93.1 and no job here uses a nightly rustc"""
 
 [licenses]
 version = 2

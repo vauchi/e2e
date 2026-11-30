@@ -2,18 +2,9 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# Advisory exceptions live in deny.toml only (ADR-086 amendment
+# 2026-11-29); CI passes them to cargo-audit as --ignore flags. This empty
+# list stays so a user-level ~/.cargo/audit.toml cannot change what a local
+# cargo audit ignores: a project file replaces it.
 [advisories]
-ignore = [
-    # rustls-pemfile is unmaintained — transitive via tungstenite/rustls-native-certs.
-    "RUSTSEC-2025-0134",
-    # atomic-polyfill is unmaintained — transitive via postcard. Waiting for postcard v2.
-    "RUSTSEC-2023-0089",
-    # aws-lc-sys CVEs — TLS-only usage via rustls, no direct crypto exposure.
-    "RUSTSEC-2026-0044",
-    "RUSTSEC-2026-0045",
-    "RUSTSEC-2026-0046",
-    "RUSTSEC-2026-0047",
-    "RUSTSEC-2026-0048",
-    # rustls-webpki CRL matching logic — limited impact (requires compromised CA).
-    "RUSTSEC-2026-0049",
-]
+ignore = []
