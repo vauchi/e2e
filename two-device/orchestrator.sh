@@ -32,7 +32,7 @@
 # Config via env (pre-running):
 #   - VAUCHI_AVD_A          (default: vauchi-test-0)
 #   - VAUCHI_AVD_B          (default: vauchi-test-1)
-#   - VAUCHI_APK_PATH       (default: android/app/build/outputs/apk/debug/app-debug.apk)
+#   - VAUCHI_APK_PATH       (default: android-app/app/build/outputs/apk/debug/app-debug.apk)
 #   - VAUCHI_BOOT_TIMEOUT_S (default: 120)
 #
 # Scenario-specific env (read inside scenarios, not by the orchestrator):
@@ -77,7 +77,7 @@ fi
 
 AVD_A="${VAUCHI_AVD_A:-vauchi-test-0}"
 AVD_B="${VAUCHI_AVD_B:-vauchi-test-1}"
-APK_PATH="${VAUCHI_APK_PATH:-$WORKSPACE_ROOT/android/app/build/outputs/apk/debug/app-debug.apk}"
+APK_PATH="${VAUCHI_APK_PATH:-$WORKSPACE_ROOT/android-app/app/build/outputs/apk/debug/app-debug.apk}"
 BOOT_TIMEOUT_S="${VAUCHI_BOOT_TIMEOUT_S:-120}"
 
 # ── Prerequisites ────────────────────────────────────────────
