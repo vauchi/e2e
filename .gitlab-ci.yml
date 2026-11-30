@@ -792,8 +792,12 @@ test:tui-journey:
 
 # Integration tests — full E2E suite on main and schedule.
 # Gets relay+CLI binaries from test:smoke artifacts; cache is fallback for scheduled runs.
-# Blocking comprehensive coverage; the named RG-3 lane above provides the
-# stable release-certification result for its exact split-OHTTP journey.
+# A post-merge check, not a merge gate (owner, 2026-11-30,
+# vauchi/private#203): it never runs on a merge request, so a change that
+# breaks it is seen on main or the next nightly, after it merged. It fails
+# those pipelines. Merge requests are gated by test:smoke and the named
+# lanes; the RG-3 lane above provides the stable release-certification
+# result for its exact split-OHTTP journey.
 test:integration:
   extends: [.linux-runner, .timeout-cold-rebuild]
   stage: test
@@ -836,9 +840,10 @@ test:integration:
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     - if: $CI_PIPELINE_SOURCE == "schedule"
-  # Gating: the 55 newly-wired tests proved green on the first full main
-  # run after e2e!134 (pipeline #1753, test:integration success), so the
-  # integration lane gates again (2026-06-11-e2e-tests-invisible-to-ci).
+  # Fails the main and nightly pipelines it runs in: the 55 newly-wired
+  # tests proved green on the first full main run after e2e!134 (pipeline
+  # #1753, test:integration success). It gates no merge request
+  # (2026-06-11-e2e-tests-invisible-to-ci, vauchi/private#203).
   allow_failure: false
   artifacts:
     when: always
