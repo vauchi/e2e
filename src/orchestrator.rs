@@ -635,8 +635,10 @@ impl Orchestrator {
         self.primary_relay()?.advance_ohttp_windows(windows).await
     }
 
-    /// Set the primary relay's OHTTP clock to `epoch`, keeping it on the day
-    /// a test has moved its clients' clocks to.
+    /// Set the primary relay's OHTTP clock to `epoch` or, when its running
+    /// clock is already past `epoch` on that day, leave it there; either
+    /// keeps it on the day a test has moved its clients' clocks to
+    /// ([`crate::relay_manager::RelayInstance::set_ohttp_clock`]).
     pub async fn set_relay_ohttp_clock(&self, epoch: u64) -> E2eResult<()> {
         self.primary_relay()?.set_ohttp_clock(epoch).await
     }

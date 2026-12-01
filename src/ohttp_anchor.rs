@@ -17,7 +17,7 @@ use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::error::{E2eError, E2eResult};
-use crate::relay_clock::OHTTP_WINDOW_SECONDS;
+use crate::relay_clock::{ClockMove, OHTTP_WINDOW_SECONDS};
 use crate::relay_manager::RelayInstance;
 
 const ANCHOR_BINARY: &str = "vauchi-ohttp-anchor";
@@ -151,7 +151,20 @@ impl RelayInstance {
 
     /// Set the relay's OHTTP clock to `epoch` (Unix seconds), so it signs
     /// keys for the day a test has moved its clients to. Only forward.
+    ///
+    /// The relay's clock runs on between sets, so this leaves it at `epoch`
+    /// or, when it has already run past `epoch` on that day, where it is;
+    /// [`crate::relay_clock::RelayClock::plan`] states the rule. A set that
+    /// would move it back before the last set or to an earlier day fails
+    /// without being sent. The relay's 409 is accepted only when the rule,
+    /// read again after it, says the relay has run past `epoch`: it ticked
+    /// while the set was on its way.
     pub async fn set_ohttp_clock(&self, epoch: u64) -> E2eResult<()> {
+        self.ohttp_clock
+            .plan(epoch, unix_now())
+            .map_err(|refusal| {
+                E2eError::relay(format!("setting the relay's OHTTP clock: {refusal}"))
+            })?;
         let sent_at = unix_now();
         let response = reqwest::Client::new()
             .post(format!("{}/__e2e/clock", self.http_url()))
@@ -162,6 +175,11 @@ impl RelayInstance {
         match response.status() {
             reqwest::StatusCode::OK => {
                 self.ohttp_clock.record(epoch, sent_at);
+                Ok(())
+            }
+            reqwest::StatusCode::CONFLICT
+                if self.ohttp_clock.plan(epoch, unix_now()) == Ok(ClockMove::AlreadyThere) =>
+            {
                 Ok(())
             }
             reqwest::StatusCode::NOT_FOUND => Err(E2eError::relay(
