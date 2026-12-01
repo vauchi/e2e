@@ -893,6 +893,7 @@ mod tests {
         assert_eq!(config.base_port, 0);
         assert_eq!(config.storage_backend, "memory");
         assert!(config.log_filter.is_none());
+        assert_eq!(config.cohort_store.as_deref(), Some("memory"));
     }
 
     // @internal
