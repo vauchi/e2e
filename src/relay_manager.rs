@@ -205,8 +205,9 @@ pub struct RelayConfig {
     /// Optional relay-specific tracing filter for observer scenarios.
     /// When unset, the manager inherits `RUST_LOG` from its parent.
     pub log_filter: Option<String>,
-    /// `RELAY_COHORT_STORE`: mailbox cohorts (ADR-081, proposed) are off
-    /// unless a test names a store (vauchi/private#1281).
+    /// `RELAY_COHORT_STORE`: mailbox cohorts (ADR-081). On by default, in
+    /// memory, because Core syncs through them (vauchi/private#1375);
+    /// `None` starts a relay without them.
     pub cohort_store: Option<String>,
 }
 
@@ -230,7 +231,7 @@ impl Default for RelayConfig {
             version_changed_at_secs: None,
             ohttp_key_file_path: None,
             log_filter: None,
-            cohort_store: None,
+            cohort_store: Some("memory".to_string()),
         }
     }
 }
