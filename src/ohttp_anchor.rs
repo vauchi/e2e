@@ -12,12 +12,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::Ordering;
 
 use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 use crate::error::{E2eError, E2eResult};
+use crate::relay_clock::OHTTP_WINDOW_SECONDS;
 use crate::relay_manager::RelayInstance;
 
 const ANCHOR_BINARY: &str = "vauchi-ohttp-anchor";
@@ -134,9 +134,9 @@ impl RelayInstance {
         self.ohttp_anchor.as_ref().map(|anchor| anchor.public_key)
     }
 
-    /// The relay's OHTTP clock, in Unix seconds, as e2e last set it.
+    /// The relay's OHTTP clock, in Unix seconds.
     pub fn ohttp_clock(&self) -> u64 {
-        self.ohttp_clock.load(Ordering::SeqCst)
+        self.ohttp_clock.now(unix_now())
     }
 
     /// Move the relay's OHTTP gateway `windows` 24 h windows on, a minute
@@ -152,29 +152,27 @@ impl RelayInstance {
     /// Set the relay's OHTTP clock to `epoch` (Unix seconds), so it signs
     /// keys for the day a test has moved its clients to. Only forward.
     pub async fn set_ohttp_clock(&self, epoch: u64) -> E2eResult<()> {
-        let target = epoch;
+        let sent_at = unix_now();
         let response = reqwest::Client::new()
             .post(format!("{}/__e2e/clock", self.http_url()))
-            .body(target.to_string())
+            .body(epoch.to_string())
             .send()
             .await
             .map_err(|e| E2eError::relay(format!("setting the relay's OHTTP clock: {e}")))?;
         match response.status() {
             reqwest::StatusCode::OK => {
-                self.ohttp_clock.store(target, Ordering::SeqCst);
+                self.ohttp_clock.record(epoch, sent_at);
                 Ok(())
             }
             reqwest::StatusCode::NOT_FOUND => Err(E2eError::relay(
                 "the relay has no /__e2e/clock: build it with --features e2e-test-clock",
             )),
             status => Err(E2eError::relay(format!(
-                "setting the relay's OHTTP clock to {target} answered {status}"
+                "setting the relay's OHTTP clock to {epoch} answered {status}"
             ))),
         }
     }
 }
-
-const OHTTP_WINDOW_SECONDS: u64 = 86_400;
 
 pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now()

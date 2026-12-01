@@ -63,6 +63,7 @@ pub mod error;
 pub mod ohttp_anchor;
 pub mod ohttp_relay_manager;
 pub mod orchestrator;
+pub mod relay_clock;
 pub mod relay_manager;
 pub mod report;
 pub mod scenario;

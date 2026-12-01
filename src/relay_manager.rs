@@ -10,7 +10,6 @@ use std::collections::HashMap;
 use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use tokio::process::{Child, Command};
@@ -19,6 +18,7 @@ use tracing::{debug, info, warn};
 
 use crate::error::{E2eError, E2eResult};
 use crate::ohttp_anchor::{TestAnchor, unix_now};
+use crate::relay_clock::RelayClock;
 use crate::subprocess_log::OutputCapture;
 
 /// Reserve an available port pair (relay + metrics) by binding to port 0.
@@ -87,8 +87,8 @@ pub struct RelayInstance {
     ohttp_key_file_path: Option<PathBuf>,
     /// The windowed gateway's test anchor (#288); `None` in interval mode.
     pub(crate) ohttp_anchor: Option<TestAnchor>,
-    /// Where e2e has set the relay's OHTTP test clock, in Unix seconds.
-    pub(crate) ohttp_clock: AtomicU64,
+    /// The relay's OHTTP test clock, as e2e has set it.
+    pub(crate) ohttp_clock: RelayClock,
     /// The child process handle.
     process: Option<Child>,
     /// Captured stdout and stderr lines from the relay process.
@@ -484,7 +484,7 @@ impl RelayManager {
             metrics_port,
             ohttp_key_file_path,
             ohttp_anchor,
-            ohttp_clock: AtomicU64::new(unix_now()),
+            ohttp_clock: RelayClock::started(unix_now()),
             process: Some(child),
             output_capture,
         };
@@ -765,8 +765,7 @@ impl RelayManager {
             relay.process = Some(child);
             relay.ohttp_key_file_path = ohttp_key_file_path;
             relay.ohttp_anchor = ohttp_anchor;
-            // A restarted relay's test clock starts again from the system clock.
-            relay.ohttp_clock.store(unix_now(), Ordering::SeqCst);
+            relay.ohttp_clock.restarted(unix_now());
             info!("Relay {} restarted successfully", index);
         }
 
