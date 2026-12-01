@@ -4511,7 +4511,7 @@ dependencies = [
 [[package]]
 name = "vauchi-relay"
 version = "0.3.3"
-source = "git+https://gitlab.com/vauchi/relay.git?rev=b8621eb2aba304a1ea3c1cfc57bf675632c0141c#b8621eb2aba304a1ea3c1cfc57bf675632c0141c"
+source = "git+https://gitlab.com/vauchi/relay.git?rev=8e1a5f5c25d702800971ef766aa540598c31c8e8#8e1a5f5c25d702800971ef766aa540598c31c8e8"
 dependencies = [
  "aws-lc-rs",
  "axum",
