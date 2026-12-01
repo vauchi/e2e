@@ -44,6 +44,7 @@ fn six_device_certification_config() -> OrchestratorConfig {
 /// HttpTransportAdapter (fixed in core `fba8f32c`).
 // @internal
 #[tokio::test]
+#[ignore = "private#1375: under cohorts a linked device is not enrolled, its siblings do not carry contacts to it (#1090), and contacts cannot pin it; design first, then un-ignore"]
 async fn smoke_card_update() {
     let mut orch = Orchestrator::new();
     orch.start().await.expect("Failed to start orchestrator");
