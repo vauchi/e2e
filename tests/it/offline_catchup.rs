@@ -112,9 +112,6 @@ async fn integration_offline_catchup() {
     }
 
     // Verify device 0 (primary) has 3 contacts.
-    // Note: Device sync to secondary devices is a known limitation —
-    // process_device_sync_messages uses DeviceSyncOrchestrator::new() instead of
-    // ::load(). See codebase-review-tracker item #38.
     {
         let alice = alice.read().await;
         let contacts_0 = alice

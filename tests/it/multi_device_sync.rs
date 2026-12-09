@@ -44,7 +44,6 @@ fn six_device_certification_config() -> OrchestratorConfig {
 /// HttpTransportAdapter (fixed in core `fba8f32c`).
 // @internal
 #[tokio::test]
-#[ignore = "private#1375: under cohorts a linked device is not enrolled, its siblings do not carry contacts to it (#1090), and contacts cannot pin it; design first, then un-ignore"]
 async fn smoke_card_update() {
     let mut orch = Orchestrator::new();
     orch.start().await.expect("Failed to start orchestrator");
@@ -78,24 +77,35 @@ async fn smoke_card_update() {
             .expect("Failed to add field");
     }
 
-    // Step 2: Sync all of Alice's devices
-    {
+    // Step 2: Sync Alice's devices through own-device Rule E warmup and edit carriage
+    let device1_synced = sync_until(&orch, 8, || async {
         let alice = alice.read().await;
-        alice.sync_all().await.expect("Failed to sync Alice");
-    }
+        alice
+            .get_card_on_device(1)
+            .await
+            .is_ok_and(|c| c.fields.iter().any(|f| f.value == "alice@example.com"))
+    })
+    .await;
 
-    // Verify Alice's card is updated on the device where the edit happened.
-    // Inter-device card sync is not yet implemented (#38); secondary devices
-    // do not receive edits made on the primary, so we assert the primary only.
+    // Verify Alice's card is updated on BOTH device 0 (primary) and device 1 (linked)
+    // (vauchi/private#1486 closeout).
     {
         let alice = alice.read().await;
-        let card = alice
+        let card0 = alice
             .get_card_on_device(0)
             .await
             .expect("Failed to get Alice's primary card");
         assert!(
-            card.fields.iter().any(|f| f.value == "alice@example.com"),
+            card0.fields.iter().any(|f| f.value == "alice@example.com"),
             "Alice's primary device should have the updated email"
+        );
+        let card1 = alice
+            .get_card_on_device(1)
+            .await
+            .expect("Failed to get Alice's secondary device card");
+        assert!(
+            device1_synced && card1.fields.iter().any(|f| f.value == "alice@example.com"),
+            "Alice's linked device 1 should receive the updated email via cohort own-device sync"
         );
     }
 
