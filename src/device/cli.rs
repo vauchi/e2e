@@ -45,6 +45,7 @@ mod binary;
 mod link;
 mod owner_state;
 mod raw;
+mod sync_outcome;
 mod text;
 
 fn configure_command_environment(command: &mut Command, extra_env: &HashMap<String, String>) {
@@ -621,13 +622,7 @@ impl Device for CliDevice {
                 tokio::time::sleep(std::time::Duration::from_secs(wait_secs)).await;
                 continue;
             }
-            if output.status.success() {
-                return Ok(());
-            }
-            return Err(E2eError::CliCommand {
-                command: "vauchi sync".to_string(),
-                stderr: stderr.to_string(),
-            });
+            return sync_outcome::sync_result(&output);
         }
         unreachable!("loop runs MAX_RETRIES+1 times and always returns")
     }
