@@ -67,17 +67,41 @@ pub(crate) async fn sync_rounds(orch: &Orchestrator, rounds: usize) {
 }
 
 /// Run sync rounds until `converged` reports true; false after `max_rounds`.
-pub(crate) async fn sync_until<F, Fut>(
+pub(crate) async fn sync_until<F, Fut>(orch: &Orchestrator, max_rounds: usize, converged: F) -> bool
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = bool>,
+{
+    rounds_until(max_rounds, || orch.sync_all(), converged).await
+}
+
+/// [`sync_until`] with every round on a cohort minute of its own
+/// ([`Orchestrator::sync_all_next_minute`]), for Core's one tick a minute.
+pub(crate) async fn sync_rounds_until<F, Fut>(
     orch: &Orchestrator,
     max_rounds: usize,
-    mut converged: F,
+    converged: F,
 ) -> bool
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = bool>,
 {
+    rounds_until(max_rounds, || orch.sync_all_next_minute(), converged).await
+}
+
+async fn rounds_until<R, RoundFut, F, Fut>(
+    max_rounds: usize,
+    mut round: R,
+    mut converged: F,
+) -> bool
+where
+    R: FnMut() -> RoundFut,
+    RoundFut: std::future::Future<Output = E2eResult<()>>,
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = bool>,
+{
     for _ in 0..max_rounds {
-        orch.sync_all().await.expect("sync round should succeed");
+        round().await.expect("sync round should succeed");
         if converged().await {
             return true;
         }

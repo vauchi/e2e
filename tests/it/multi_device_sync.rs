@@ -19,8 +19,14 @@ use vauchi_e2e_tests::prelude::*;
 
 use super::six_device::{
     SharedUser, contact_id_on_device, exchanged_contact_id, exchanged_six_device_pair, sync_rounds,
-    sync_until,
+    sync_rounds_until, sync_until,
 };
+
+async fn next_minute(orch: &Orchestrator) {
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every device's clock and the relay's move a minute on");
+}
 
 fn six_device_certification_config() -> OrchestratorConfig {
     OrchestratorConfig {
@@ -60,10 +66,16 @@ async fn smoke_card_update() {
         .await
         .expect("Failed to link devices");
 
-    // Initial exchange
-    orch.exchange("Alice", "Bob")
+    // Core gives a device one cohort tick a minute and refuses a second
+    // sync in it, so every sync step below runs on a minute of its own.
+    orch.exchange_qr("Alice", "Bob")
         .await
         .expect("Exchange failed");
+    for _ in 0..2 {
+        orch.sync_all_next_minute()
+            .await
+            .expect("exchange sync round should succeed");
+    }
 
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
@@ -78,7 +90,7 @@ async fn smoke_card_update() {
     }
 
     // Step 2: Sync Alice's devices through own-device Rule E warmup and edit carriage
-    let device1_synced = sync_until(&orch, 8, || async {
+    let device1_synced = sync_rounds_until(&orch, 8, || async {
         let alice = alice.read().await;
         alice
             .get_card_on_device(1)
@@ -110,6 +122,7 @@ async fn smoke_card_update() {
     }
 
     // Step 3: Bob syncs to receive Alice's update
+    next_minute(&orch).await;
     {
         let bob = bob.read().await;
         bob.sync_all().await.expect("Failed to sync Bob");
@@ -138,12 +151,14 @@ async fn smoke_card_update() {
     }
 
     // Bob syncs all devices
+    next_minute(&orch).await;
     {
         let bob = bob.read().await;
         bob.sync_all().await.expect("Failed to sync Bob");
     }
 
     // Step 5: Alice syncs to receive Bob's update
+    next_minute(&orch).await;
     {
         let alice = alice.read().await;
         alice.sync_all().await.expect("Failed to sync Alice");

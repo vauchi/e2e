@@ -15,7 +15,7 @@ use tokio::sync::RwLock;
 use tokio::time::sleep;
 use tracing::{debug, info};
 
-use crate::device::CliDevice;
+use crate::device::{CliDevice, TEST_CLOCK_ENV};
 use crate::error::{E2eError, E2eResult};
 use crate::ohttp_relay_manager::{OhttpRelayConfig, OhttpRelayManager};
 use crate::relay_manager::{RelayConfig, RelayManager};
@@ -104,6 +104,9 @@ pub struct Orchestrator {
     /// The local relay's test anchor as hex, set on `start()` and forwarded
     /// to every spawned cli/tui subprocess via `VAUCHI_RELAY_ANCHOR`.
     relay_anchor_hex: Option<String>,
+    /// The epoch [`advance_clocks_a_minute`](Self::advance_clocks_a_minute)
+    /// last set every device's clock to.
+    device_clock: std::sync::Mutex<Option<u64>>,
 }
 
 impl Orchestrator {
@@ -121,6 +124,7 @@ impl Orchestrator {
             users: HashMap::new(),
             started: false,
             relay_anchor_hex: None,
+            device_clock: std::sync::Mutex::new(None),
         }
     }
 
@@ -641,6 +645,40 @@ impl Orchestrator {
     /// ([`crate::relay_manager::RelayInstance::set_ohttp_clock`]).
     pub async fn set_relay_ohttp_clock(&self, epoch: u64) -> E2eResult<()> {
         self.primary_relay()?.set_ohttp_clock(epoch).await
+    }
+
+    /// Moves every device's test clock and the primary relay's clock a
+    /// cohort minute on, so each device's next sync gets a tick of its own
+    /// without waiting for one. Devices hold the epoch until the next step,
+    /// as the CLI's `e2e-test-clock` build does; CLI devices and the relay
+    /// must be built with `e2e-test-clock`.
+    pub async fn advance_clocks_a_minute(&self) -> E2eResult<u64> {
+        let last_step = *self
+            .device_clock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let epoch = crate::test_clock::next_minute(last_step, crate::ohttp_anchor::unix_now());
+        self.set_relay_ohttp_clock(epoch).await?;
+        for user in self.users() {
+            let user = user.read().await;
+            for device in user.devices() {
+                device
+                    .write()
+                    .await
+                    .set_command_env(TEST_CLOCK_ENV, &epoch.to_string())?;
+            }
+        }
+        *self
+            .device_clock
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(epoch);
+        Ok(epoch)
+    }
+
+    /// [`sync_all`](Self::sync_all) on the next cohort minute.
+    pub async fn sync_all_next_minute(&self) -> E2eResult<()> {
+        self.advance_clocks_a_minute().await?;
+        self.sync_all().await
     }
 
     fn primary_relay(&self) -> E2eResult<&crate::relay_manager::RelayInstance> {

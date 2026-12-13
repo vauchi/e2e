@@ -10,6 +10,15 @@
 //! every device's clock, and the relay's, a minute on rather than waiting
 //! for the minute to pass.
 
+/// One cohort tick.
+const COHORT_MINUTE_SECONDS: u64 = 60;
+
+/// The epoch the next step sets every device's clock to: a minute past the
+/// later of the last step and the system clock.
+pub(crate) fn next_minute(last_step: Option<u64>, system_now: u64) -> u64 {
+    last_step.unwrap_or(0).max(system_now) + COHORT_MINUTE_SECONDS
+}
+
 // INLINE_TEST_REQUIRED: next_minute is private to the crate
 #[cfg(test)]
 mod tests {
