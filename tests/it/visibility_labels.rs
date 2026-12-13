@@ -252,7 +252,11 @@ async fn smoke_per_contact_visibility() {
             .expect("Failed to hide field");
     }
 
-    // Sync
+    // Sync, on a minute after the exchange's last round: Core gives a
+    // device one sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         alice.sync_all().await.expect("Failed to sync Alice");
