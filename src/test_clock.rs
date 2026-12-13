@@ -10,8 +10,56 @@
 //! every device's clock, and the relay's, a minute on rather than waiting
 //! for the minute to pass.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
+use tokio::sync::RwLock;
+
+use crate::device::TEST_CLOCK_ENV;
+use crate::error::{E2eError, E2eResult};
+use crate::relay_manager::RelayManager;
+use crate::user::User;
+
 /// One cohort tick.
 const COHORT_MINUTE_SECONDS: u64 = 60;
+
+/// The epoch a test last stepped its clocks to.
+#[derive(Debug, Default)]
+pub(crate) struct ClockSteps(Mutex<Option<u64>>);
+
+impl ClockSteps {
+    /// Moves every running relay's OHTTP clock and every device's test
+    /// clock a cohort minute on, so each device's next sync gets a tick of
+    /// its own without waiting for one. Devices hold the epoch until the
+    /// next step, as the CLI's `e2e-test-clock` build does; CLI devices and
+    /// the relays must be built with `e2e-test-clock`. A stopped relay is
+    /// passed over: its restart starts it on the system clock again.
+    pub(crate) async fn advance_a_minute<'a>(
+        &self,
+        relays: Option<&RelayManager>,
+        users: impl IntoIterator<Item = &'a Arc<RwLock<User>>>,
+    ) -> E2eResult<u64> {
+        let relays = relays.ok_or_else(|| E2eError::scenario("No relay available"))?;
+        let last_step = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let epoch = next_minute(last_step, crate::ohttp_anchor::unix_now());
+        let running = (0..relays.count())
+            .filter_map(|index| relays.relay(index))
+            .filter(|relay| relay.is_running());
+        for relay in running {
+            relay.set_ohttp_clock(epoch).await?;
+        }
+        for user in users {
+            let user = user.read().await;
+            for device in user.devices() {
+                device
+                    .write()
+                    .await
+                    .set_command_env(TEST_CLOCK_ENV, &epoch.to_string())?;
+            }
+        }
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(epoch);
+        Ok(epoch)
+    }
+}
 
 /// The epoch the next step sets every device's clock to: a minute past the
 /// later of the last step and the system clock.
