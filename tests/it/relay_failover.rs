@@ -155,6 +155,34 @@ async fn integration_a_clock_step_passes_over_a_stopped_relay() {
     orch.stop().await.expect("Failed to stop orchestrator");
 }
 
+/// A restarted relay comes back on the system clock; the test's devices
+/// stay on the last step, so the relay is put back on it, or a device asks
+/// it for a cohort period it has not reached (vauchi/private#1635).
+// @internal
+#[tokio::test]
+async fn integration_a_restarted_relay_is_back_on_the_last_clock_step() {
+    let mut orch = Orchestrator::new();
+    orch.start().await.expect("Failed to start orchestrator");
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("the clocks move a minute on");
+    let epoch = orch
+        .advance_clocks_a_minute()
+        .await
+        .expect("the clocks move another minute on");
+
+    orch.restart_relay(0)
+        .await
+        .expect("Failed to restart relay 0");
+
+    let clock = orch.relay_ohttp_clock(0).expect("relay 0");
+    assert!(
+        clock >= epoch,
+        "the restarted relay's clock {clock} is behind the last step to {epoch}"
+    );
+    orch.stop().await.expect("Failed to stop orchestrator");
+}
+
 // @scenario: relay_network:Updates queued during outage delivered after recovery
 /// Integration test: Updates during relay outage sync after recovery.
 /// Tags: integration, relay, offline
