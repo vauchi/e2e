@@ -7,6 +7,7 @@
 //! only from the relay's signed chain — as a production client will once
 //! the production anchor exists. No key is compiled in any more.
 
+use vauchi_e2e_tests::error::E2eError;
 use vauchi_e2e_tests::orchestrator::Orchestrator;
 
 /// An anchored CLI refuses a signed key for a day it is not in; an
@@ -25,17 +26,20 @@ async fn the_cli_takes_keys_only_from_its_relays_signed_chain() {
     orch.exchange("Alice", "Bob")
         .await
         .expect("exchange with the relay's signed key");
-    orch.sync_all()
-        .await
-        .expect("sync with the relay's signed key");
 
+    // A minute on first, so the refusal below is the key's and not Core's
+    // one sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     orch.advance_relay_ohttp_windows(3)
         .await
         .expect("move the relay three days on");
 
+    let refused = orch.sync_all().await;
     assert!(
-        orch.sync_all().await.is_err(),
-        "a CLI anchored to its relay must refuse a key for another day"
+        matches!(&refused, Err(error) if !matches!(error, E2eError::SyncTooSoon { .. })),
+        "a CLI anchored to its relay must refuse a key for another day: {refused:?}"
     );
 
     orch.stop().await.expect("stop orchestrator");
