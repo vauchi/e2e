@@ -185,6 +185,30 @@ fn a_sync_refused_as_too_soon_is_an_error_naming_the_wait() {
     assert!(error.to_string().contains("42s"), "{error}");
 }
 
+/// A device Core holds no relay key for syncs nothing (vauchi/private#1635).
+// @internal
+#[test]
+fn a_sync_with_no_relay_connection_is_an_error() {
+    let error = sync_result(VauchiSyncOutcome::NotConnected).expect_err("a sync that did not run");
+
+    assert!(
+        matches!(&error, E2eError::Device(message) if message.contains("not connected")),
+        "{error}"
+    );
+}
+
+/// A device with no identity yet syncs nothing (vauchi/private#1635).
+// @internal
+#[test]
+fn a_sync_before_an_identity_is_an_error() {
+    let error = sync_result(VauchiSyncOutcome::NoIdentity).expect_err("a sync that did not run");
+
+    assert!(
+        matches!(&error, E2eError::Device(message) if message.contains("no identity")),
+        "{error}"
+    );
+}
+
 // @internal
 #[tokio::test]
 async fn an_exchange_is_stamped_on_the_test_clock() {
