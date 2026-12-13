@@ -666,6 +666,32 @@ impl Orchestrator {
 
     /// Perform a full exchange between two users.
     pub async fn exchange(&self, user_a_name: &str, user_b_name: &str) -> E2eResult<()> {
+        let (user_a, user_b) = self.exchange_qr(user_a_name, user_b_name).await?;
+
+        // The exchange completion messages establish the first ratchet
+        // direction. Run a complete receive/send round for both peers so
+        // callers can immediately publish cards or visibility changes.
+        for _ in 0..2 {
+            {
+                let user = user_a.read().await;
+                user.sync_all().await?;
+            }
+            {
+                let user = user_b.read().await;
+                user.sync_all().await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// The QR ceremony of [`exchange`](Self::exchange) without its sync
+    /// rounds, for a test that runs its own.
+    pub async fn exchange_qr(
+        &self,
+        user_a_name: &str,
+        user_b_name: &str,
+    ) -> E2eResult<(Arc<RwLock<User>>, Arc<RwLock<User>>)> {
         let user_a = self
             .user(user_a_name)
             .ok_or_else(|| E2eError::user(format!("User '{}' not found", user_a_name)))?;
@@ -693,22 +719,7 @@ impl Orchestrator {
             let user = user_a.read().await;
             user.complete_exchange(&qr_b).await?;
         }
-
-        // The exchange completion messages establish the first ratchet
-        // direction. Run a complete receive/send round for both peers so
-        // callers can immediately publish cards or visibility changes.
-        for _ in 0..2 {
-            {
-                let user = user_a.read().await;
-                user.sync_all().await?;
-            }
-            {
-                let user = user_b.read().await;
-                user.sync_all().await?;
-            }
-        }
-
-        Ok(())
+        Ok((user_a, user_b))
     }
 
     /// Asymmetric Link-mode exchange: one initiator shares a URL and stays on
