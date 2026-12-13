@@ -59,6 +59,9 @@ async fn integration_relay_failover() {
     // Stop primary relay (relay 0)
     orch.stop_relay(0).await.expect("Failed to stop relay 0");
 
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     // Work during the outage: Alice changes her card and attempts a sync,
     // which must fail gracefully rather than crash.
     {
@@ -79,6 +82,9 @@ async fn integration_relay_failover() {
     sleep(Duration::from_secs(2)).await;
 
     // Recovery: the queued update drains and both sides still see each other
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         alice
@@ -221,6 +227,9 @@ async fn integration_updates_during_outage() {
     }
 
     // Try to sync (will fail, but shouldn't crash)
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         let _ = alice.sync_all().await; // Might fail, expected
@@ -235,6 +244,9 @@ async fn integration_updates_during_outage() {
     sleep(Duration::from_secs(2)).await;
 
     // Sync after recovery
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         alice.sync_all().await.expect("Failed to sync Alice");
@@ -301,13 +313,17 @@ async fn integration_no_relays() {
     orch.stop_relay(1).await.expect("Failed to stop relay 1");
 
     // Try to sync (should fail gracefully)
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         let result = alice.sync_all().await;
-        // Sync should fail when no relays are available
+        // Sync should fail when no relays are available, not for being in
+        // a minute that already had its sync.
         assert!(
-            result.is_err(),
-            "Sync should fail when no relays are available"
+            matches!(&result, Err(error) if !matches!(error, E2eError::SyncTooSoon { .. })),
+            "Sync should fail when no relays are available: {result:?}"
         );
     }
 
@@ -323,6 +339,9 @@ async fn integration_no_relays() {
     sleep(Duration::from_secs(2)).await;
 
     // Sync should work now
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     {
         let alice = alice.read().await;
         alice
