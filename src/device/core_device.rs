@@ -355,3 +355,8 @@ impl Device for CoreDevice {
         .await
     }
 }
+
+// INLINE_TEST_REQUIRED: tests open the device's own Vauchi through the
+// private with_vauchi to read the time Core holds.
+#[cfg(test)]
+mod tests;
