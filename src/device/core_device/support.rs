@@ -103,10 +103,16 @@ pub(super) fn sync_once(vauchi: &mut Vauchi) -> E2eResult<VauchiSyncOutcome> {
 /// a sync Core refused did nothing, and a test must not read it as done.
 pub(super) fn sync_result(outcome: VauchiSyncOutcome) -> E2eResult<()> {
     match outcome {
+        VauchiSyncOutcome::Ok { .. } => Ok(()),
         VauchiSyncOutcome::TooSoon { retry_after_secs } => Err(E2eError::SyncTooSoon {
             retry_after_secs: Some(retry_after_secs),
         }),
-        _ => Ok(()),
+        VauchiSyncOutcome::NotConnected => Err(E2eError::device(
+            "sync did not run: Core is not connected to the relay (no OHTTP key)",
+        )),
+        VauchiSyncOutcome::NoIdentity => Err(E2eError::device(
+            "sync did not run: the device has no identity",
+        )),
     }
 }
 
