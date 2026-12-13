@@ -99,9 +99,15 @@ pub(super) fn sync_once(vauchi: &mut Vauchi) -> E2eResult<VauchiSyncOutcome> {
     outcome
 }
 
-/// What [`crate::device::Device::sync`] reports for a sync Core answered.
-pub(super) fn sync_result(_outcome: VauchiSyncOutcome) -> E2eResult<()> {
-    Ok(())
+/// What [`crate::device::Device::sync`] reports for a sync Core answered:
+/// a sync Core refused did nothing, and a test must not read it as done.
+pub(super) fn sync_result(outcome: VauchiSyncOutcome) -> E2eResult<()> {
+    match outcome {
+        VauchiSyncOutcome::TooSoon { retry_after_secs } => Err(E2eError::SyncTooSoon {
+            retry_after_secs: Some(retry_after_secs),
+        }),
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn to_e2e_card(card: &vauchi_core::contact_card::ContactCard) -> ContactCard {
