@@ -51,11 +51,16 @@ async fn integration_an_update_made_while_bob_is_offline_waits_on_the_relay_and_
     orch.create_all_identities().await.expect("identities");
     orch.exchange("Alice", "Bob").await.expect("exchange");
     for _ in 0..2 {
-        orch.sync_all().await.expect("settling sync round");
+        orch.sync_all_next_minute()
+            .await
+            .expect("settling sync round");
     }
     let alice = orch.user("Alice").expect("Alice");
     let bob = orch.user("Bob").expect("Bob");
     let stored_while_both_settled = blobs_stored(&relay_metrics(&orch).await);
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
 
     {
         let alice = alice.read().await;
