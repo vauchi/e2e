@@ -200,24 +200,14 @@ async fn integration_device_receives_contacts() {
         .expect("Failed to create identities");
 
     let alice = orch.user("Alice").unwrap();
-    let bob = orch.user("Bob").unwrap();
-    let carol = orch.user("Carol").unwrap();
 
     // Alice exchanges with Bob and Carol
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let carol = carol.read().await;
-
-        alice
-            .exchange_with(&bob)
-            .await
-            .expect("Exchange with Bob failed");
-        alice
-            .exchange_with(&carol)
-            .await
-            .expect("Exchange with Carol failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange with Bob failed");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Exchange with Carol failed");
 
     // Verify Alice has 2 contacts
     {

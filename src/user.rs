@@ -618,11 +618,11 @@ impl User {
         device.get_card().await
     }
 
-    /// Exchange contacts with another user.
-    ///
-    /// Performs mutual QR exchange: both users generate QRs and complete
-    /// each other's exchange, so both sides end up with a contact.
-    pub async fn exchange_with(&self, other: &User) -> E2eResult<()> {
+    /// The QR ceremony of a mutual exchange: both users generate QRs and
+    /// complete each other's, so both sides end up with a contact. The sync
+    /// rounds that complete both ratchet directions need the test's clocks
+    /// ([`crate::orchestrator::Orchestrator::exchange`]).
+    pub async fn exchange_qr_with(&self, other: &User) -> E2eResult<()> {
         info!("User '{}' exchanging with '{}'", self.name, other.name);
 
         // Both sessions must exist before either side completes; the CLI
@@ -630,21 +630,7 @@ impl User {
         let my_qr = self.generate_qr().await?;
         let their_qr = other.generate_qr().await?;
         other.complete_exchange(&my_qr).await?;
-        self.complete_exchange(&their_qr).await?;
-
-        // Complete both ratchet directions before returning, so an immediate
-        // card or visibility mutation never depends on delivery timing.
-        for _ in 0..2 {
-            self.sync_all().await?;
-            other.sync_all().await?;
-        }
-
-        Ok(())
-    }
-
-    /// Alias for `exchange_with` — kept for backward compatibility.
-    pub async fn mutual_exchange_with(&self, other: &User) -> E2eResult<()> {
-        self.exchange_with(other).await
+        self.complete_exchange(&their_qr).await
     }
 }
 

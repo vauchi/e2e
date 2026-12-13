@@ -34,24 +34,14 @@ async fn smoke_create_labels_and_assign() {
         .expect("Failed to create identities");
 
     let alice = orch.user("Alice").unwrap();
-    let bob = orch.user("Bob").unwrap();
-    let carol = orch.user("Carol").unwrap();
 
     // Exchange contacts
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let carol = carol.read().await;
-
-        alice
-            .exchange_with(&bob)
-            .await
-            .expect("Exchange with Bob failed");
-        alice
-            .exchange_with(&carol)
-            .await
-            .expect("Exchange with Carol failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange with Bob failed");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Exchange with Carol failed");
 
     // Verify contacts and collect ID prefixes for label assignment
     let (contact_id_1, contact_id_2) = {
@@ -140,11 +130,9 @@ async fn integration_label_visibility_sync() {
     }
 
     // Exchange contacts
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        alice.exchange_with(&bob).await.expect("Exchange failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange failed");
 
     // Create label and assign contact
     {
@@ -249,11 +237,9 @@ async fn smoke_per_contact_visibility() {
     }
 
     // Exchange
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        alice.exchange_with(&bob).await.expect("Exchange failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange failed");
 
     // Hide private phone from Bob (contact name matches Bob's identity)
     {

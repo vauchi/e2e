@@ -59,45 +59,46 @@ impl ScenarioExecutor {
     }
 
     pub(super) async fn action_exchange(&mut self, step: &ActionStep) -> E2eResult<Option<String>> {
-        let actors = step.actor_refs()?;
-        if actors.len() != 2 {
-            return Err(E2eError::InvalidStep(
-                "exchange requires exactly 2 actors".to_string(),
-            ));
-        }
-        let (user_a_name, _) = ActorRef::parse(actors[0]);
-        let (user_b_name, _) = ActorRef::parse(actors[1]);
-
-        let user_a = self.get_user(user_a_name)?;
-        let user_b = self.get_user(user_b_name)?;
-
-        let user_a = user_a.read().await;
-        let user_b = user_b.read().await;
-
-        user_a.exchange_with(&user_b).await?;
-        Ok(None)
+        self.exchange_pair(step, "exchange").await
     }
 
     pub(super) async fn action_mutual_exchange(
         &mut self,
         step: &ActionStep,
     ) -> E2eResult<Option<String>> {
+        self.exchange_pair(step, "mutual_exchange").await
+    }
+
+    /// The QR ceremony, then a sync round of both users that completes both
+    /// ratchet directions. Core gives a device one sync a minute, and
+    /// completing the exchange used this minute's, so each round runs on a
+    /// minute of its own.
+    async fn exchange_pair(
+        &mut self,
+        step: &ActionStep,
+        action: &str,
+    ) -> E2eResult<Option<String>> {
         let actors = step.actor_refs()?;
         if actors.len() != 2 {
-            return Err(E2eError::InvalidStep(
-                "mutual_exchange requires exactly 2 actors".to_string(),
-            ));
+            return Err(E2eError::InvalidStep(format!(
+                "{action} requires exactly 2 actors"
+            )));
         }
-        let (user_a_name, _) = ActorRef::parse(actors[0]);
-        let (user_b_name, _) = ActorRef::parse(actors[1]);
+        let user_a = self.get_user(ActorRef::parse(actors[0]).0)?;
+        let user_b = self.get_user(ActorRef::parse(actors[1]).0)?;
 
-        let user_a = self.get_user(user_a_name)?;
-        let user_b = self.get_user(user_b_name)?;
-
-        let user_a = user_a.read().await;
-        let user_b = user_b.read().await;
-
-        user_a.mutual_exchange_with(&user_b).await?;
+        user_a
+            .read()
+            .await
+            .exchange_qr_with(&*user_b.read().await)
+            .await?;
+        for _ in 0..2 {
+            self.clock_steps
+                .advance_a_minute(self.relay_manager.as_ref(), self.users.values())
+                .await?;
+            user_a.read().await.sync_all().await?;
+            user_b.read().await.sync_all().await?;
+        }
         Ok(None)
     }
 }

@@ -700,15 +700,13 @@ impl Orchestrator {
         // The exchange completion messages establish the first ratchet
         // direction. Run a complete receive/send round for both peers so
         // callers can immediately publish cards or visibility changes.
+        // Core gives a device one sync a minute, and completing the
+        // exchange used this minute's, so each round runs on a minute of
+        // its own.
         for _ in 0..2 {
-            {
-                let user = user_a.read().await;
-                user.sync_all().await?;
-            }
-            {
-                let user = user_b.read().await;
-                user.sync_all().await?;
-            }
+            self.advance_clocks_a_minute().await?;
+            user_a.read().await.sync_all().await?;
+            user_b.read().await.sync_all().await?;
         }
 
         Ok(())
@@ -728,26 +726,11 @@ impl Orchestrator {
             .user(user_b_name)
             .ok_or_else(|| E2eError::user(format!("User '{}' not found", user_b_name)))?;
 
-        info!("Mutual exchange: {} <-> {}", user_a_name, user_b_name);
-
-        // Both sides must start first so each `complete` resumes the exact
-        // ephemeral session represented by the QR the peer scanned.
-        let qr_a = {
-            let user = user_a.read().await;
-            user.generate_qr().await?
-        };
-        let qr_b = {
-            let user = user_b.read().await;
-            user.generate_qr().await?
-        };
-        {
-            let user = user_b.read().await;
-            user.complete_exchange(&qr_a).await?;
-        }
-        {
-            let user = user_a.read().await;
-            user.complete_exchange(&qr_b).await?;
-        }
+        user_a
+            .read()
+            .await
+            .exchange_qr_with(&*user_b.read().await)
+            .await?;
         Ok((user_a, user_b))
     }
 

@@ -32,30 +32,17 @@ async fn smoke_recovery_setup() {
         .expect("Failed to create identities");
 
     let alice = orch.user("Alice").unwrap();
-    let bob = orch.user("Bob").unwrap();
-    let carol = orch.user("Carol").unwrap();
-    let dave = orch.user("Dave").unwrap();
 
     // Exchange Alice with all three vouchers
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let carol = carol.read().await;
-        let dave = dave.read().await;
-
-        alice
-            .exchange_with(&bob)
-            .await
-            .expect("Exchange with Bob failed");
-        alice
-            .exchange_with(&carol)
-            .await
-            .expect("Exchange with Carol failed");
-        alice
-            .exchange_with(&dave)
-            .await
-            .expect("Exchange with Dave failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange with Bob failed");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Exchange with Carol failed");
+    orch.exchange("Alice", "Dave")
+        .await
+        .expect("Exchange with Dave failed");
 
     // Verify contacts established
     {
@@ -88,14 +75,11 @@ async fn integration_contact_verification() {
         .expect("Failed to create identities");
 
     let alice = orch.user("Alice").unwrap();
-    let bob = orch.user("Bob").unwrap();
 
     // Exchange contacts
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        alice.exchange_with(&bob).await.expect("Exchange failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange failed");
 
     // Alice verifies Bob's fingerprint.
     // Note: After QR exchange, contacts appear as "New Contact" (not "Bob")
@@ -178,25 +162,15 @@ async fn integration_recovery_happy_path() {
     }
 
     // Exchange Alice with all three vouchers
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let carol = carol.read().await;
-        let dave = dave.read().await;
-
-        alice
-            .exchange_with(&bob)
-            .await
-            .expect("Exchange with Bob failed");
-        alice
-            .exchange_with(&carol)
-            .await
-            .expect("Exchange with Carol failed");
-        alice
-            .exchange_with(&dave)
-            .await
-            .expect("Exchange with Dave failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange with Bob failed");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Exchange with Carol failed");
+    orch.exchange("Alice", "Dave")
+        .await
+        .expect("Exchange with Dave failed");
 
     // Verify contacts established
     {
@@ -349,14 +323,12 @@ async fn integration_recovery_insufficient_vouchers() {
     }
 
     // Exchange with only Bob and Carol (need 3 for threshold)
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let carol = carol.read().await;
-
-        alice.exchange_with(&bob).await.expect("Exchange failed");
-        alice.exchange_with(&carol).await.expect("Exchange failed");
-    }
+    orch.exchange("Alice", "Bob")
+        .await
+        .expect("Exchange failed");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Exchange failed");
 
     // Simulate device loss
     orch.add_user("AliceNew", 1)

@@ -208,14 +208,9 @@ async fn test_first_exchange_tutorial_overlay() {
 
     // Perform first exchange
     // In the real app, this is when the tutorial overlay appears
-    {
-        let first_timer = first_timer.read().await;
-        let experienced = experienced.read().await;
-        first_timer
-            .exchange_with(&experienced)
-            .await
-            .expect("First exchange failed");
-    }
+    orch.exchange("FirstTimer", "ExperiencedUser")
+        .await
+        .expect("First exchange failed");
 
     // Verify exchange completed (celebration moment)
     {
@@ -377,14 +372,9 @@ async fn test_time_to_value_under_2_minutes() {
             .expect("Failed to create partner identity");
     }
 
-    {
-        let fast_user = fast_user.read().await;
-        let partner = partner.read().await;
-        fast_user
-            .exchange_with(&partner)
-            .await
-            .expect("First exchange failed");
-    }
+    orch.exchange("FastUser", "Partner")
+        .await
+        .expect("First exchange failed");
 
     // Final timing check
     let total_time = start.elapsed();

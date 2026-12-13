@@ -27,6 +27,7 @@ use tokio::time::timeout;
 use crate::device::DeviceType;
 use crate::error::{E2eError, E2eResult};
 use crate::relay_manager::{RelayConfig as RMConfig, RelayManager};
+use crate::test_clock::ClockSteps;
 use crate::user::User;
 
 use super::schema::{
@@ -50,6 +51,9 @@ pub struct ScenarioExecutor {
 
     /// Whether to print verbose output.
     verbose: bool,
+
+    /// Where the last exchange's clock step set every clock of the run.
+    clock_steps: ClockSteps,
 }
 
 impl ScenarioExecutor {
@@ -61,6 +65,7 @@ impl ScenarioExecutor {
             outputs: HashMap::new(),
             network_conditions: HashMap::new(),
             verbose: std::env::var("E2E_VERBOSE").is_ok(),
+            clock_steps: ClockSteps::default(),
         }
     }
 
