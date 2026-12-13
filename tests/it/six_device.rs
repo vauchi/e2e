@@ -60,28 +60,20 @@ pub(crate) async fn exchanged_six_device_pair(orch: &mut Orchestrator) -> (Share
     (alice, bob)
 }
 
+/// `rounds` sync rounds, each on a cohort minute of its own
+/// ([`Orchestrator::sync_all_next_minute`]): Core gives a device one sync a
+/// minute.
 pub(crate) async fn sync_rounds(orch: &Orchestrator, rounds: usize) {
     for _ in 0..rounds {
-        orch.sync_all().await.expect("sync round should succeed");
+        orch.sync_all_next_minute()
+            .await
+            .expect("sync round should succeed");
     }
 }
 
-/// Run sync rounds until `converged` reports true; false after `max_rounds`.
+/// Run sync rounds, each on a cohort minute of its own, until `converged`
+/// reports true; false after `max_rounds`.
 pub(crate) async fn sync_until<F, Fut>(orch: &Orchestrator, max_rounds: usize, converged: F) -> bool
-where
-    F: FnMut() -> Fut,
-    Fut: std::future::Future<Output = bool>,
-{
-    rounds_until(max_rounds, || orch.sync_all(), converged).await
-}
-
-/// [`sync_until`] with every round on a cohort minute of its own
-/// ([`Orchestrator::sync_all_next_minute`]), for Core's one tick a minute.
-pub(crate) async fn sync_rounds_until<F, Fut>(
-    orch: &Orchestrator,
-    max_rounds: usize,
-    converged: F,
-) -> bool
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = bool>,

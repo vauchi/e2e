@@ -19,7 +19,7 @@ use vauchi_e2e_tests::prelude::*;
 
 use super::six_device::{
     SharedUser, contact_id_on_device, exchanged_contact_id, exchanged_six_device_pair, sync_rounds,
-    sync_rounds_until, sync_until,
+    sync_until,
 };
 
 async fn next_minute(orch: &Orchestrator) {
@@ -90,7 +90,7 @@ async fn smoke_card_update() {
     }
 
     // Step 2: Sync Alice's devices through own-device Rule E warmup and edit carriage
-    let device1_synced = sync_rounds_until(&orch, 8, || async {
+    let device1_synced = sync_until(&orch, 8, || async {
         let alice = alice.read().await;
         alice
             .get_card_on_device(1)
@@ -328,6 +328,7 @@ async fn integration_cross_device_card_convergence() {
     {
         let alice = alice.read().await;
         alice.sync_all().await.expect("Failed to sync (round 1)");
+        next_minute(&orch).await;
         alice.sync_all().await.expect("Failed to sync (round 2)");
     }
 
@@ -391,7 +392,7 @@ async fn integration_six_device_exchange_and_update_convergence() {
         .expect("Failed to link all six devices");
 
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("All devices should synchronize linked-device topology");
     }
@@ -444,7 +445,7 @@ async fn integration_six_device_single_exchange_convergence() {
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("linked-device topology should synchronize");
     }
@@ -476,6 +477,7 @@ async fn integration_six_device_single_exchange_convergence() {
             .expect("A1 should complete exchange");
 
         for _ in 0..2 {
+            next_minute(&orch).await;
             alice
                 .sync_all()
                 .await
@@ -527,6 +529,7 @@ async fn integration_six_device_single_exchange_convergence() {
     }
     let mut baseline_missing = Vec::new();
     for _ in 0..8 {
+        next_minute(&orch).await;
         alice.read().await.sync_all().await.expect("Alice sync");
         bob.read().await.sync_all().await.expect("Bob sync");
         baseline_missing = missing_six_device_phone_cards_by_contact_id(
@@ -563,6 +566,7 @@ async fn integration_six_device_single_exchange_convergence() {
     }
     let mut gap_missing = Vec::new();
     for _ in 0..8 {
+        next_minute(&orch).await;
         alice.read().await.sync_all().await.expect("Alice sync");
         bob.read().await.sync_all().await.expect("Bob sync");
         gap_missing = missing_six_device_phone_cards_by_contact_id(
@@ -606,6 +610,7 @@ async fn integration_six_device_single_exchange_convergence() {
             .expect("A1 should permit Bob to receive the shared field");
     }
     for _ in 0..3 {
+        next_minute(&orch).await;
         alice.read().await.sync_all().await.expect("Alice sync");
         bob.read().await.sync_all().await.expect("Bob sync");
     }
@@ -637,7 +642,7 @@ async fn integration_six_device_single_exchange_convergence() {
     let mut winner = None;
     let mut concurrent_missing = Vec::new();
     for _ in 0..8 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("concurrent edits should synchronize");
         let value = {
@@ -700,7 +705,7 @@ async fn integration_six_device_lost_primary_continuity_certification() {
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("linked-device topology should synchronize");
     }
@@ -733,6 +738,7 @@ async fn integration_six_device_lost_primary_continuity_certification() {
         // siblings to learn the Bob contact + shared_key. After this, A1 is
         // permanently lost.
         for _ in 0..2 {
+            next_minute(&orch).await;
             alice
                 .sync_all()
                 .await
@@ -783,6 +789,7 @@ async fn integration_six_device_lost_primary_continuity_certification() {
     }
     let mut outbound_missing = Vec::new();
     for _ in 0..12 {
+        next_minute(&orch).await;
         surviving_alice_sync(alice.clone()).await;
         bob.read().await.sync_all().await.expect("Bob sync");
         outbound_missing = missing_lost_primary_alice_field(
@@ -822,6 +829,7 @@ async fn integration_six_device_lost_primary_continuity_certification() {
     }
     let mut inbound_missing = Vec::new();
     for _ in 0..12 {
+        next_minute(&orch).await;
         bob.read().await.sync_all().await.expect("Bob sync");
         surviving_alice_sync(alice.clone()).await;
         inbound_missing = missing_lost_primary_bob_field(
@@ -900,11 +908,13 @@ async fn missing_lost_primary_bob_field(
 /// both fleets between rounds. Returns the matching line, or None after the
 /// bounded rounds.
 async fn poll_bob_devices_for_alert(
+    orch: &Orchestrator,
     alice: &std::sync::Arc<tokio::sync::RwLock<User>>,
     bob: &std::sync::Arc<tokio::sync::RwLock<User>>,
     needle: &str,
 ) -> Option<String> {
     for _ in 0..8 {
+        next_minute(orch).await;
         alice.read().await.sync_all().await.expect("Alice sync");
         bob.read().await.sync_all().await.expect("Bob sync");
         let bob = bob.read().await;
@@ -960,7 +970,7 @@ async fn integration_six_device_emergency_alert_certification() {
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("linked-device topology should synchronize");
     }
@@ -988,6 +998,7 @@ async fn integration_six_device_emergency_alert_certification() {
             .await
             .expect("A1 should complete exchange");
         for _ in 0..2 {
+            next_minute(&orch).await;
             alice.sync_all().await.expect("Alice devices should sync");
             bob.sync_all().await.expect("Bob devices should sync");
         }
@@ -1025,7 +1036,7 @@ async fn integration_six_device_emergency_alert_certification() {
             "the session-less secondary must queue the alert (genesis), got: {sent}"
         );
     }
-    let surfaced = poll_bob_devices_for_alert(&alice, &bob, "duress check").await;
+    let surfaced = poll_bob_devices_for_alert(&orch, &alice, &bob, "duress check").await;
     let surfaced = surfaced.expect(
         "at least one Bob device must durably surface the secondary-device alert \
          (consume-once mailbox: sibling fan-out is the deferred F3)",
@@ -1054,6 +1065,7 @@ async fn integration_six_device_emergency_alert_certification() {
     }
     let mut post_alert_missing = Vec::new();
     for _ in 0..8 {
+        next_minute(&orch).await;
         alice.read().await.sync_all().await.expect("Alice sync");
         bob.read().await.sync_all().await.expect("Bob sync");
         post_alert_missing = missing_six_device_phone_cards_by_contact_id(
@@ -1101,7 +1113,7 @@ async fn integration_six_device_emergency_alert_certification() {
             "the second session-less sibling must queue its alert, got: {sent}"
         );
     }
-    let second = poll_bob_devices_for_alert(&alice, &bob, "second alarm").await;
+    let second = poll_bob_devices_for_alert(&orch, &alice, &bob, "second alarm").await;
     assert!(
         second.is_some(),
         "the second session-less sibling's alert must also surface on a Bob device"
@@ -1132,7 +1144,7 @@ async fn integration_six_device_offline_catchup_converges_exact_values() {
         .expect("Failed to link all six devices");
 
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("all linked devices should synchronize their topology");
     }
@@ -1158,6 +1170,7 @@ async fn integration_six_device_offline_catchup_converges_exact_values() {
             .await
             .expect("Alice device should complete exchange");
         for _ in 0..2 {
+            next_minute(&orch).await;
             alice.sync_all().await.expect("Alice exchange sync");
             bob.sync_all().await.expect("Bob exchange sync");
         }
@@ -1188,6 +1201,7 @@ async fn integration_six_device_offline_catchup_converges_exact_values() {
     // A3 and B3 deliberately remain offline while their sibling devices
     // receive and exchange updates.
     for _ in 0..3 {
+        next_minute(&orch).await;
         let alice = alice.read().await;
         alice.sync_device(0).await.expect("A1 sync should succeed");
         alice.sync_device(1).await.expect("A2 sync should succeed");
@@ -1198,7 +1212,7 @@ async fn integration_six_device_offline_catchup_converges_exact_values() {
     }
 
     for _ in 0..5 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("offline devices should catch up");
         let missing_alice =
@@ -1249,7 +1263,7 @@ async fn integration_six_device_faulted_relay_delivery_converges_exact_values() 
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("all linked devices should synchronize their topology");
     }
@@ -1276,7 +1290,7 @@ async fn integration_six_device_faulted_relay_delivery_converges_exact_values() 
             .expect("Alice device should complete exchange");
     }
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("exchange state should synchronize before the outage");
     }
@@ -1307,13 +1321,13 @@ async fn integration_six_device_faulted_relay_delivery_converges_exact_values() 
             .await
             .expect("B2 should permit Alice to receive the queued update");
     }
-    let _ = orch.sync_all().await;
+    let _ = orch.sync_all_next_minute().await;
 
     orch.restart_relay(0)
         .await
         .expect("Failed to restart the application relay");
     for _ in 0..6 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("faulted relay delivery should recover through split OHTTP");
         let missing_alice =
@@ -1362,7 +1376,7 @@ async fn integration_six_device_duplicate_ohttp_delivery_converges_exact_values(
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("all linked devices should synchronize their topology");
     }
@@ -1389,7 +1403,7 @@ async fn integration_six_device_duplicate_ohttp_delivery_converges_exact_values(
             .expect("Alice device should complete exchange");
     }
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("exchange state should synchronize before the fault");
     }
@@ -1416,7 +1430,7 @@ async fn integration_six_device_duplicate_ohttp_delivery_converges_exact_values(
     }
 
     for _ in 0..6 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("duplicate OHTTP delivery should converge through the outer relay");
         let missing =
@@ -1456,7 +1470,7 @@ async fn integration_six_device_concurrent_field_edits_converge() {
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("linked-device topology should synchronize");
     }
@@ -1484,7 +1498,7 @@ async fn integration_six_device_concurrent_field_edits_converge() {
             .expect("A1 should permit Bob to receive the field");
     }
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("field setup should synchronize");
     }
@@ -1533,7 +1547,7 @@ async fn integration_six_device_concurrent_field_edits_converge() {
     let mut last_missing_alice = Vec::new();
     let mut last_peer_values = Vec::new();
     for _ in 0..6 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("concurrent edits should synchronize");
         let value = {
@@ -1782,7 +1796,7 @@ async fn integration_six_device_personal_note_tombstone_converges_owner_only() {
         .await
         .expect("Failed to link all six devices");
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("linked-device topology should synchronize");
     }
@@ -1823,7 +1837,9 @@ async fn integration_six_device_personal_note_tombstone_converges_owner_only() {
     }
 
     for _ in 0..5 {
-        orch.sync_all().await.expect("note sync should succeed");
+        orch.sync_all_next_minute()
+            .await
+            .expect("note sync should succeed");
         let alice = alice.read().await;
         let mut notes = Vec::new();
         for device_index in 0..3 {
@@ -1894,7 +1910,7 @@ async fn integration_six_device_personal_note_tombstone_converges_owner_only() {
             .expect("A1 should delete Bob's owner-private note");
     }
     for _ in 0..5 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("tombstone sync should succeed");
         let alice = alice.read().await;
@@ -2473,6 +2489,9 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
+    // Every round before A4 links stays on the system clock, in one minute:
+    // a pinned CLI's `device finish` runs on the system clock and refuses a
+    // link broadcast stamped more than 60 s ahead (vauchi/private#1636).
     for _ in 0..2 {
         orch.sync_all()
             .await
@@ -2537,7 +2556,7 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
     let mut unhide_succeeded = false;
     let mut last_activation_error = None;
     for _ in 0..12 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("A4 should progress its registry activation");
         match a4
@@ -2562,7 +2581,7 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
          {last_activation_error:?}"
     );
     for _ in 0..5 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("A4's permitted update should converge before revocation");
     }
@@ -2579,7 +2598,7 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
             .expect("A1 should revoke A2");
     }
     for _ in 0..5 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("revocation should converge without losing A4's update");
     }
@@ -2670,6 +2689,7 @@ async fn certify_six_device_role(
         );
 
         for _ in 0..2 {
+            next_minute(orch).await;
             alice
                 .sync_all()
                 .await
@@ -2713,6 +2733,7 @@ async fn certify_six_device_role(
     let mut missing_cards = Vec::new();
     let mut missing_bob_cards = Vec::new();
     for _ in 0..8 {
+        next_minute(orch).await;
         {
             let alice = alice.read().await;
             alice.sync_all().await.expect("Alice sync should succeed");
