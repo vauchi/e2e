@@ -666,6 +666,16 @@ impl Orchestrator {
             .await
     }
 
+    /// Sets every running relay's clock and every device's test clock to
+    /// `epoch` ([`ClockSteps::set_to`]); the next
+    /// [`advance_clocks_a_minute`](Self::advance_clocks_a_minute) moves on
+    /// from there.
+    pub async fn set_clocks(&self, epoch: u64) -> E2eResult<()> {
+        self.clock_steps
+            .set_to(epoch, self.relay_manager.as_ref(), self.users.values())
+            .await
+    }
+
     /// [`sync_all`](Self::sync_all) on the next cohort minute.
     pub async fn sync_all_next_minute(&self) -> E2eResult<()> {
         self.advance_clocks_a_minute().await?;

@@ -27,25 +27,37 @@ const COHORT_MINUTE_SECONDS: u64 = 60;
 pub(crate) struct ClockSteps(Mutex<Option<u64>>);
 
 impl ClockSteps {
-    /// The epoch of the last step, if a test made one.
+    /// The epoch of the last step or set, if a test made one.
     pub(crate) fn last(&self) -> Option<u64> {
         *self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Moves every running relay's OHTTP clock and every device's test
     /// clock a cohort minute on, so each device's next sync gets a tick of
-    /// its own without waiting for one. Devices hold the epoch until the
-    /// next step, as the CLI's `e2e-test-clock` build does; CLI devices and
-    /// the relays must be built with `e2e-test-clock`. A stopped relay is
-    /// passed over: the orchestrator puts it back on the last step when it
-    /// restarts it.
+    /// its own without waiting for one; returns the epoch they were set to.
     pub(crate) async fn advance_a_minute<'a>(
         &self,
         relays: Option<&RelayManager>,
         users: impl IntoIterator<Item = &'a Arc<RwLock<User>>>,
     ) -> E2eResult<u64> {
-        let relays = relays.ok_or_else(|| E2eError::scenario("No relay available"))?;
         let epoch = next_minute(self.last(), crate::ohttp_anchor::unix_now());
+        self.set_to(epoch, relays, users).await?;
+        Ok(epoch)
+    }
+
+    /// Sets every running relay's OHTTP clock and every device's test clock
+    /// to `epoch`; the next [`advance_a_minute`](Self::advance_a_minute)
+    /// moves on from there. Devices hold the epoch until the next set, as
+    /// the CLI's `e2e-test-clock` build does; CLI devices and the relays
+    /// must be built with `e2e-test-clock`. A stopped relay is passed over:
+    /// the orchestrator puts it back on the last step when it restarts it.
+    pub(crate) async fn set_to<'a>(
+        &self,
+        epoch: u64,
+        relays: Option<&RelayManager>,
+        users: impl IntoIterator<Item = &'a Arc<RwLock<User>>>,
+    ) -> E2eResult<()> {
+        let relays = relays.ok_or_else(|| E2eError::scenario("No relay available"))?;
         let running = (0..relays.count())
             .filter_map(|index| relays.relay(index))
             .filter(|relay| relay.is_running());
@@ -62,7 +74,7 @@ impl ClockSteps {
             }
         }
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(epoch);
-        Ok(epoch)
+        Ok(())
     }
 }
 

@@ -17,11 +17,6 @@ use super::six_device::{
 
 const CONVERGENCE_ROUNDS: usize = 6;
 const DAY: u64 = 86_400;
-/// An undo is stamped a minute after the action it undoes. Same-second
-/// stamps would hand the outcome to ADR-020's device-id tie-break, which
-/// differs every run.
-const UNDO_LATER: u64 = 60;
-const TEST_CLOCK: &str = "VAUCHI_TEST_CLOCK_EPOCH";
 
 /// Bob's and Alice's ids for each other, per device index.
 struct Peers {
@@ -62,7 +57,7 @@ async fn integration_six_device_longitudinal_contact_continuity_certification() 
         exchanged_at + 8 * DAY,
     )
     .await;
-    set_clock(&orch, &alice, &bob, exchanged_at + 40 * DAY).await;
+    set_clock(&orch, exchanged_at + 40 * DAY).await;
     block_ends_continuity(&orch, &alice, &bob, &peers).await;
 
     orch.stop().await.expect("Failed to stop orchestrator");
@@ -75,7 +70,7 @@ async fn ignore_keeps_continuity(
     peers: &Peers,
     day: u64,
 ) {
-    set_clock(orch, alice, bob, day).await;
+    set_clock(orch, day).await;
     act(
         alice,
         2,
@@ -103,7 +98,7 @@ async fn ignore_keeps_continuity(
         "Bob is never told he is ignored"
     );
 
-    set_clock(orch, alice, bob, day + UNDO_LATER).await;
+    undo_later(orch).await;
     act(
         alice,
         0,
@@ -121,7 +116,7 @@ async fn archive_and_offline_catch_up_keep_continuity(
     peers: &Peers,
     day: u64,
 ) {
-    set_clock(orch, alice, bob, day).await;
+    set_clock(orch, day).await;
     act(
         alice,
         1,
@@ -142,7 +137,7 @@ async fn archive_and_offline_catch_up_keep_continuity(
 
     // A3 stays offline while Bob changes his details and Alice unarchives.
     publish(bob, 0, "LongBobPhone", "+12025550703", None).await;
-    set_clock(orch, alice, bob, day + UNDO_LATER).await;
+    undo_later(orch).await;
     act(
         alice,
         0,
@@ -151,6 +146,9 @@ async fn archive_and_offline_catch_up_keep_continuity(
     )
     .await;
     for _ in 0..3 {
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         for index in 0..3 {
             bob.read().await.sync_device(index).await.expect("Bob sync");
         }
@@ -209,26 +207,23 @@ async fn block_ends_continuity(
     );
 }
 
-/// Moves every one of the six devices' clocks to `epoch` (the CLI's
-/// `e2e-test-clock` build reads it on each command).
 /// Moves every device's clock to `epoch`, and the relay's OHTTP clock with
 /// it: an anchored CLI accepts a gateway key only for the day it is in
-/// (#288), so the relay must sign keys for that day too.
-async fn set_clock(orch: &Orchestrator, alice: &SharedUser, bob: &SharedUser, epoch: u64) {
-    orch.set_relay_ohttp_clock(epoch)
+/// (#288), so the relay must sign keys for that day too. Later sync rounds
+/// move on from `epoch` a minute at a time.
+async fn set_clock(orch: &Orchestrator, epoch: u64) {
+    orch.set_clocks(epoch)
         .await
-        .expect("the relay's OHTTP clock follows the devices'");
-    for user in [alice, bob] {
-        let user = user.read().await;
-        for index in 0..3 {
-            user.device(index)
-                .expect("device should exist")
-                .write()
-                .await
-                .set_command_env(TEST_CLOCK, &epoch.to_string())
-                .expect("CLI devices accept a test clock");
-        }
-    }
+        .expect("every device's clock and the relay's move to the phase's day");
+}
+
+/// An undo is stamped a minute after the action it undoes, and after every
+/// sync round since. Same-second stamps would hand the outcome to ADR-020's
+/// device-id tie-break, which differs every run.
+async fn undo_later(orch: &Orchestrator) {
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
 }
 
 async fn peer_ids(user: &SharedUser, peer_name: &str) -> Vec<String> {
