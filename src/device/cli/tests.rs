@@ -8,8 +8,10 @@ use std::path::PathBuf;
 
 use tokio::process::Command;
 
+use super::sync_outcome::sync_result;
 use super::{CliDevice, configure_command_environment, owner_state, rate_limit_retry_after};
 use crate::device::{ContactFieldVisibility, LabelState, TagState, VisibilitySource};
+use crate::error::E2eError;
 
 // @internal
 #[test]
@@ -25,6 +27,62 @@ fn sync_retry_delay_detects_rate_limit_warning_on_success_stdout() {
     assert_eq!(
         rate_limit_retry_after(b"Sync complete: No new messages", b""),
         None
+    );
+}
+
+fn sync_exited(code: i32, stdout: &str, stderr: &str) -> std::process::Output {
+    use std::os::unix::process::ExitStatusExt;
+    std::process::Output {
+        status: std::process::ExitStatus::from_raw(code << 8),
+        stdout: stdout.as_bytes().to_vec(),
+        stderr: stderr.as_bytes().to_vec(),
+    }
+}
+
+// @internal
+#[test]
+fn a_sync_the_cli_completed_is_done() {
+    sync_result(&sync_exited(
+        0,
+        "\n\u{2713} Sync complete: 1 received\n",
+        "",
+    ))
+    .expect("a sync the CLI ran is done");
+}
+
+/// The CLI exits 0 when Core refuses a sync as too soon and says so on
+/// stdout alone, without the wait; a test must not read it as a round
+/// that synced (vauchi/private#1635).
+// @internal
+#[test]
+fn a_sync_the_cli_skipped_as_too_soon_is_an_error() {
+    let error = sync_result(&sync_exited(
+        0,
+        "\u{2139} Sync skipped: too soon since last sync\n",
+        "",
+    ))
+    .expect_err("a skipped sync did nothing");
+
+    assert!(
+        matches!(
+            error,
+            E2eError::SyncTooSoon {
+                retry_after_secs: None
+            }
+        ),
+        "{error}"
+    );
+}
+
+// @internal
+#[test]
+fn a_sync_the_cli_failed_is_an_error_carrying_its_stderr() {
+    let error = sync_result(&sync_exited(1, "", "Sync failed: relay unreachable"))
+        .expect_err("a failed sync");
+
+    assert!(
+        matches!(&error, E2eError::CliCommand { stderr, .. } if stderr.contains("relay unreachable")),
+        "{error}"
     );
 }
 

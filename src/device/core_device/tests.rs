@@ -6,7 +6,10 @@
 use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use vauchi_core::VauchiSyncOutcome;
+
 use super::CoreDevice;
+use super::support::sync_result;
 use crate::device::{Device, TEST_CLOCK_ENV};
 use crate::error::E2eError;
 
@@ -136,6 +139,50 @@ async fn a_device_link_reads_the_test_clock_on_both_sides() {
             .expect("devices")
             .contains(&"Alice_1".to_string())
     );
+}
+
+fn a_sync_that_ran() -> VauchiSyncOutcome {
+    VauchiSyncOutcome::Ok {
+        received: 1,
+        fetched: 1,
+        rejected: 0,
+        unresolved: 0,
+        reject_reasons: String::new(),
+        sent: 0,
+        acknowledged: 0,
+        errors: Vec::new(),
+        version_policy: None,
+        aha_moments: Vec::new(),
+    }
+}
+
+// @internal
+#[test]
+fn a_sync_that_ran_is_done() {
+    sync_result(a_sync_that_ran()).expect("a sync Core ran is done");
+}
+
+/// Core gives a device one cohort tick a minute and refuses a second sync
+/// in it; that sync did nothing, and a test must not read it as a round
+/// that synced (vauchi/private#1635).
+// @internal
+#[test]
+fn a_sync_refused_as_too_soon_is_an_error_naming_the_wait() {
+    let error = sync_result(VauchiSyncOutcome::TooSoon {
+        retry_after_secs: 42,
+    })
+    .expect_err("a refused sync did nothing");
+
+    assert!(
+        matches!(
+            error,
+            E2eError::SyncTooSoon {
+                retry_after_secs: Some(42)
+            }
+        ),
+        "{error}"
+    );
+    assert!(error.to_string().contains("42s"), "{error}");
 }
 
 // @internal

@@ -57,6 +57,12 @@ pub enum E2eError {
     #[error("Device not supported: {0}")]
     DeviceNotSupported(String),
 
+    /// The client refused a sync as too soon after the last one; nothing
+    /// was sent or received. `None` when the client does not say how long
+    /// to wait.
+    #[error("Sync refused as too soon; retry after {}", retry_after_text(*.retry_after_secs))]
+    SyncTooSoon { retry_after_secs: Option<u64> },
+
     /// Timeout waiting for an operation.
     #[error("Timeout: {0}")]
     Timeout(String),
@@ -84,6 +90,13 @@ pub enum E2eError {
     /// Generic error.
     #[error("{0}")]
     Other(#[from] anyhow::Error),
+}
+
+fn retry_after_text(retry_after_secs: Option<u64>) -> String {
+    match retry_after_secs {
+        Some(seconds) => format!("{seconds}s"),
+        None => "a wait the client did not name".to_string(),
+    }
 }
 
 impl E2eError {
