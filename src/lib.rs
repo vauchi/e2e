@@ -68,6 +68,7 @@ pub mod relay_manager;
 pub mod report;
 pub mod scenario;
 pub mod subprocess_log;
+mod test_clock;
 pub mod test_logging;
 pub mod user;
 pub mod yaml;
