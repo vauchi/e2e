@@ -7,8 +7,10 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use vauchi_core::clock::{Clock, SystemClock};
+use vauchi_core::rng::OsSecureRng;
 use vauchi_core::{SymmetricKey, Vauchi, VauchiConfig, VauchiSyncOutcome};
 
 use super::super::{CardField, ContactCard};
@@ -23,6 +25,19 @@ pub(super) struct OpenConfig {
     pub(super) relay_url: String,
     pub(super) relay_anchor: Option<[u8; 32]>,
     pub(super) ohttp_relay_url: Option<String>,
+    /// The epoch a test set this device's clock to; the system clock when
+    /// unset.
+    pub(super) test_clock: Option<u64>,
+}
+
+/// The clock of the CLI's `e2e-test-clock` build: every read is the epoch
+/// it was given, until a test sets another.
+struct TestClock(u64);
+
+impl Clock for TestClock {
+    fn now(&self) -> SystemTime {
+        UNIX_EPOCH + Duration::from_secs(self.0)
+    }
 }
 
 impl OpenConfig {
@@ -36,12 +51,20 @@ impl OpenConfig {
             Some(url) => config.with_ohttp_relay_url(url),
             None => config,
         };
-        Vauchi::new(config.with_storage_key(self.storage_key.clone())).map_err(core_error)
+        let config = config.with_storage_key(self.storage_key.clone());
+        match self.test_clock {
+            Some(_) => Vauchi::new_with(config, self.clock(), OsSecureRng::shared(), None),
+            None => Vauchi::new(config),
+        }
+        .map_err(core_error)
     }
 
     /// The clock this device reads where no `Vauchi` is open yet.
     pub(super) fn clock(&self) -> Arc<dyn Clock> {
-        SystemClock::shared()
+        match self.test_clock {
+            Some(epoch) => Arc::new(TestClock(epoch)),
+            None => SystemClock::shared(),
+        }
     }
 }
 

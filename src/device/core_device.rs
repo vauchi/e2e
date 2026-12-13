@@ -21,7 +21,7 @@ use async_trait::async_trait;
 use tempfile::TempDir;
 use vauchi_core::{ContactField, FieldType, SymmetricKey, Vauchi};
 
-use super::{Contact, ContactCard, Device, DeviceType};
+use super::{Contact, ContactCard, Device, DeviceType, TEST_CLOCK_ENV};
 use crate::error::{E2eError, E2eResult};
 use support::{
     OpenConfig, blocking, core_error, find_contact, parse_anchor, sync_once, sync_result,
@@ -72,6 +72,7 @@ impl CoreDevice {
             relay_url: relay_url.clone(),
             relay_anchor,
             ohttp_relay_url: extra_env.get(OHTTP_RELAY_URL_ENV).cloned(),
+            test_clock: None,
         };
         Ok(Self {
             name: name.into(),
@@ -96,6 +97,15 @@ impl CoreDevice {
     fn not_supported(what: &str) -> E2eError {
         E2eError::DeviceNotSupported(format!("{what} is not implemented on the Core device"))
     }
+
+    fn only_the_test_clock(key: &str) -> E2eResult<()> {
+        if key == TEST_CLOCK_ENV {
+            return Ok(());
+        }
+        Err(E2eError::DeviceNotSupported(format!(
+            "the Core device has no command environment: it reads {TEST_CLOCK_ENV} only, not {key}"
+        )))
+    }
 }
 
 #[async_trait]
@@ -110,6 +120,25 @@ impl Device for CoreDevice {
 
     fn relay_url(&self) -> &str {
         &self.relay_url
+    }
+
+    /// Holds every later call at `value`, Unix seconds, as the CLI's
+    /// `e2e-test-clock` build holds a command.
+    fn set_command_env(&mut self, key: &str, value: &str) -> E2eResult<()> {
+        Self::only_the_test_clock(key)?;
+        let epoch = value.parse().map_err(|_| {
+            E2eError::device(format!(
+                "{TEST_CLOCK_ENV} must be Unix epoch seconds, got {value:?}"
+            ))
+        })?;
+        self.open_config.test_clock = Some(epoch);
+        Ok(())
+    }
+
+    fn remove_command_env(&mut self, key: &str) -> E2eResult<()> {
+        Self::only_the_test_clock(key)?;
+        self.open_config.test_clock = None;
+        Ok(())
     }
 
     async fn create_identity(&self, name: &str) -> E2eResult<()> {
