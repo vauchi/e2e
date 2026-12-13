@@ -63,6 +63,9 @@ async fn integration_offline_catchup() {
             .complete_exchange(&qr_b)
             .await
             .expect("Exchange failed");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         bob.sync_all().await.expect("Failed to sync Bob");
         alice
             .sync_device(0)
@@ -84,6 +87,9 @@ async fn integration_offline_catchup() {
             .complete_exchange(&qr_c)
             .await
             .expect("Exchange failed");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         carol.sync_all().await.expect("Failed to sync Carol");
         alice
             .sync_device(0)
@@ -104,6 +110,9 @@ async fn integration_offline_catchup() {
             .complete_exchange(&qr_d)
             .await
             .expect("Exchange failed");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         dave.sync_all().await.expect("Failed to sync Dave");
         alice
             .sync_device(0)
@@ -200,6 +209,9 @@ async fn integration_card_catchup() {
         bob.add_field("email", "Email", "bob@example.com")
             .await
             .expect("Failed to add field");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         bob.sync_all().await.expect("Failed to sync Bob");
     }
 
@@ -286,6 +298,9 @@ async fn integration_extended_offline() {
             .complete_exchange(&qr_b)
             .await
             .expect("Exchange failed");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         bob.sync_all().await.expect("Failed to sync Bob");
         alice.sync_device(0).await.expect("Failed to sync");
     }
@@ -307,6 +322,9 @@ async fn integration_extended_offline() {
             .complete_exchange(&qr_c)
             .await
             .expect("Exchange failed");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         carol.sync_all().await.expect("Failed to sync Carol");
         alice.sync_device(0).await.expect("Failed to sync");
     }
@@ -317,6 +335,9 @@ async fn integration_extended_offline() {
         bob.add_field("phone", "Phone", "+1-555-0123")
             .await
             .expect("Failed to add field");
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
         bob.sync_all().await.expect("Failed to sync Bob");
     }
 
