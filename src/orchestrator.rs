@@ -680,9 +680,14 @@ impl Orchestrator {
     }
 
     /// Restart a specific relay (for failover testing).
+    /// A restarted relay comes back on the system clock; after a clock step
+    /// it is put back on the step the devices hold.
     pub async fn restart_relay(&mut self, index: usize) -> E2eResult<()> {
         if let Some(rm) = &mut self.relay_manager {
             rm.restart_relay(index).await?;
+            if let (Some(epoch), Some(relay)) = (self.clock_steps.last(), rm.relay(index)) {
+                relay.set_ohttp_clock(epoch).await?;
+            }
         }
         Ok(())
     }
