@@ -218,7 +218,11 @@ async fn test_exchange_already_contact() {
         .await
         .expect("Repeat exchange should rekey the existing contact");
 
-    // Sync both users
+    // Sync both users, on a minute after the exchange's last round: Core
+    // gives a device one sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
     {
