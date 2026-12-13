@@ -7,7 +7,6 @@
 
 use vauchi_core::Identity;
 use vauchi_core::Vauchi;
-use vauchi_core::clock::SystemClock;
 use vauchi_core::contact_card::ContactCard;
 use vauchi_core::exchange::{
     ExchangeEvent, ExchangeQR, ExchangeSession, ExchangeState, ManualConfirmationVerifier,
@@ -34,7 +33,7 @@ fn owned_identity(vauchi: &Vauchi, password: &str) -> E2eResult<(Identity, Conta
         .map_err(core_error)?
         .unwrap_or_else(|| ContactCard::new(identity.display_name()));
     let backup = identity.export_backup(password).map_err(core_error)?;
-    let now = SystemClock::shared().unix_seconds();
+    let now = vauchi.clock().unix_seconds();
     let copy = Identity::import_backup(&backup, password, now).map_err(core_error)?;
     Ok((copy, card))
 }
@@ -45,7 +44,7 @@ pub(super) fn start(vauchi: &mut Vauchi, password: &str) -> E2eResult<(String, P
         identity,
         card,
         ManualConfirmationVerifier::new(),
-        SystemClock::shared(),
+        vauchi.clock().clone(),
     );
     session.apply(ExchangeEvent::StartQR).map_err(debug_error)?;
     let our_qr = session
@@ -79,7 +78,7 @@ pub(super) fn complete(
         ManualConfirmationVerifier::new(),
         *pending.resume_secret,
         our_qr,
-        SystemClock::shared(),
+        vauchi.clock().clone(),
     )
     .map_err(debug_error)?;
 
@@ -117,7 +116,7 @@ pub(super) fn complete(
     // ("empty delta"); then, as in cli `exchange complete`, nothing is sent
     // now and the exchange still stands.
     match vauchi.queue_initial_card_for_contact(contact.id()) {
-        Ok(()) => super::support::sync_once(vauchi),
+        Ok(()) => super::support::sync_once(vauchi).map(|_| ()),
         Err(error) => {
             tracing::debug!("initial card not queued: {error}");
             Ok(())

@@ -111,6 +111,11 @@ pub struct ExchangeLink {
 /// Selects the backend for devices a test adds without naming one.
 pub const DEVICE_BACKEND_ENV: &str = "E2E_DEVICE_BACKEND";
 
+/// The Unix epoch, in seconds, a device's test clock is set to through
+/// [`Device::set_command_env`]. Only a CLI built with `e2e-test-clock`
+/// reads it.
+pub const TEST_CLOCK_ENV: &str = "VAUCHI_TEST_CLOCK_EPOCH";
+
 /// The device type [`DEVICE_BACKEND_ENV`] selects: unset, empty or `cli`
 /// keeps the CLI, `core` selects [`CoreDevice`]. Any other value is an
 /// error, so a misspelt backend cannot run the suite on the wrong one.

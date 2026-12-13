@@ -18,12 +18,11 @@ use tracing::{debug, trace};
 
 use super::{
     Contact, ContactCard, ContactFieldVisibility, ContactLifecycle, ContactLifecycleAction, Device,
-    DeviceType, LabelState, TagState,
+    DeviceType, LabelState, TEST_CLOCK_ENV, TagState,
 };
 use crate::error::{E2eError, E2eResult};
 
 const ALLOW_DIRECT_ENV: &str = "VAUCHI_ALLOW_DIRECT";
-const TEST_CLOCK_ENV: &str = "VAUCHI_TEST_CLOCK_EPOCH";
 
 mod backup;
 

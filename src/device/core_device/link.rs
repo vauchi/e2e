@@ -9,7 +9,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use vauchi_core::DeviceSyncOrchestrator;
 use vauchi_core::Vauchi;
-use vauchi_core::clock::SystemClock;
+use vauchi_core::clock::Clock;
 use vauchi_core::exchange::{
     DeviceLinkInitiator, DeviceLinkQR, DeviceLinkResponder, ProximityProof,
 };
@@ -27,20 +27,23 @@ pub(super) struct PendingJoin {
     device_name: String,
 }
 
-fn now() -> u64 {
-    SystemClock::shared().unix_seconds()
-}
-
 pub(super) fn start(vauchi: &mut Vauchi) -> E2eResult<(String, PendingLink)> {
     let initiator = vauchi.device_link_initiator().map_err(core_error)?;
     Ok((initiator.qr().to_data_string(), PendingLink { initiator }))
 }
 
-pub(super) fn join(qr_data: &str, device_name: &str) -> E2eResult<(String, PendingJoin)> {
+pub(super) fn join(
+    qr_data: &str,
+    device_name: &str,
+    clock: &dyn Clock,
+) -> E2eResult<(String, PendingJoin)> {
     let qr = DeviceLinkQR::from_data_string(qr_data).map_err(core_error)?;
     let mut responder =
-        DeviceLinkResponder::from_qr(qr, device_name.to_string(), now()).map_err(core_error)?;
-    let request = responder.create_request(now()).map_err(core_error)?;
+        DeviceLinkResponder::from_qr(qr, device_name.to_string(), clock.unix_seconds())
+            .map_err(core_error)?;
+    let request = responder
+        .create_request(clock.unix_seconds())
+        .map_err(core_error)?;
     Ok((
         BASE64.encode(request),
         PendingJoin {
@@ -58,6 +61,8 @@ pub(super) fn complete(
     request_data: &str,
 ) -> E2eResult<String> {
     let initiator = pending.initiator;
+    let clock = vauchi.clock().clone();
+    let now = || clock.unix_seconds();
     let identity = vauchi
         .identity()
         .ok_or_else(|| E2eError::device("No identity"))?;

@@ -6,8 +6,10 @@
 //! `Device` methods share.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use vauchi_core::{SymmetricKey, Vauchi, VauchiConfig};
+use vauchi_core::clock::{Clock, SystemClock};
+use vauchi_core::{SymmetricKey, Vauchi, VauchiConfig, VauchiSyncOutcome};
 
 use super::super::{CardField, ContactCard};
 use super::{DELAYED_MAX_WAIT, DELAYED_POLL, RELAY_ANCHOR_ENV};
@@ -36,6 +38,11 @@ impl OpenConfig {
         };
         Vauchi::new(config.with_storage_key(self.storage_key.clone())).map_err(core_error)
     }
+
+    /// The clock this device reads where no `Vauchi` is open yet.
+    pub(super) fn clock(&self) -> Arc<dyn Clock> {
+        SystemClock::shared()
+    }
 }
 
 pub(super) fn core_error(error: impl std::fmt::Display) -> E2eError {
@@ -60,13 +67,18 @@ pub(super) fn parse_anchor(hex_anchor: &str) -> E2eResult<[u8; 32]> {
         .map_err(|_| E2eError::device(format!("{RELAY_ANCHOR_ENV} is not 32 bytes")))
 }
 
-pub(super) fn sync_once(vauchi: &mut Vauchi) -> E2eResult<()> {
+pub(super) fn sync_once(vauchi: &mut Vauchi) -> E2eResult<VauchiSyncOutcome> {
     vauchi.connect().map_err(core_error)?;
     let outcome = vauchi
         .sync_collecting_delayed(DELAYED_POLL, DELAYED_MAX_WAIT)
         .map_err(core_error);
     vauchi.disconnect();
-    outcome.map(|_| ())
+    outcome
+}
+
+/// What [`crate::device::Device::sync`] reports for a sync Core answered.
+pub(super) fn sync_result(_outcome: VauchiSyncOutcome) -> E2eResult<()> {
+    Ok(())
 }
 
 pub(super) fn to_e2e_card(card: &vauchi_core::contact_card::ContactCard) -> ContactCard {

@@ -24,7 +24,8 @@ use vauchi_core::{ContactField, FieldType, SymmetricKey, Vauchi};
 use super::{Contact, ContactCard, Device, DeviceType};
 use crate::error::{E2eError, E2eResult};
 use support::{
-    OpenConfig, blocking, core_error, find_contact, parse_anchor, sync_once, to_e2e_card,
+    OpenConfig, blocking, core_error, find_contact, parse_anchor, sync_once, sync_result,
+    to_e2e_card,
 };
 
 /// Environment variables the orchestrator sets for a client's relay route.
@@ -162,7 +163,7 @@ impl Device for CoreDevice {
     }
 
     async fn join_identity(&self, qr_data: &str, device_name: &str) -> E2eResult<String> {
-        let (request, pending) = link::join(qr_data, device_name)?;
+        let (request, pending) = link::join(qr_data, device_name, &*self.open_config.clock())?;
         *self.pending_join.lock().unwrap() = Some(pending);
         Ok(request)
     }
@@ -208,7 +209,10 @@ impl Device for CoreDevice {
 
     async fn sync(&self) -> E2eResult<()> {
         for attempt in 0..=SYNC_RATE_LIMIT_RETRIES {
-            match self.with_vauchi(sync_once).await {
+            match self
+                .with_vauchi(|vauchi| sync_once(vauchi).and_then(sync_result))
+                .await
+            {
                 Err(error)
                     if attempt < SYNC_RATE_LIMIT_RETRIES
                         && error.to_string().contains("Rate limited") =>
