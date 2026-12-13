@@ -38,6 +38,12 @@ async fn integration_card_update_delivered_via_relay() {
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
 
+    // A minute after the exchange's last round: Core gives a device one
+    // sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
+
     // Alice updates her card
     {
         let alice = alice.read().await;
@@ -92,6 +98,12 @@ async fn integration_delivery_survives_relay_restart() {
 
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
+
+    // A minute after the exchange's last round: Core gives a device one
+    // sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
 
     // Alice updates her card and syncs (sends update to relay)
     {
@@ -159,6 +171,12 @@ async fn integration_multi_device_delivery() {
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
 
+    // A minute after the exchange's last round: Core gives a device one
+    // sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
+
     // Alice updates her card
     {
         let alice = alice.read().await;
@@ -219,6 +237,12 @@ async fn integration_partial_multi_device_delivery() {
 
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
+
+    // A minute after the exchange's last round: Core gives a device one
+    // sync a minute.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("every clock moves a minute on");
 
     // Alice sends update
     {
