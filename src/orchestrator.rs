@@ -639,6 +639,15 @@ impl Orchestrator {
         self.primary_relay()?.advance_ohttp_windows(windows).await
     }
 
+    /// Relay `index`'s OHTTP clock, in Unix seconds.
+    pub fn relay_ohttp_clock(&self, index: usize) -> E2eResult<u64> {
+        self.relay_manager
+            .as_ref()
+            .and_then(|manager| manager.relay(index))
+            .map(crate::relay_manager::RelayInstance::ohttp_clock)
+            .ok_or_else(|| E2eError::scenario(format!("No relay {index}")))
+    }
+
     /// Set the primary relay's OHTTP clock to `epoch` or, when its running
     /// clock is already past `epoch` on that day, leave it there; either
     /// keeps it on the day a test has moved its clients' clocks to

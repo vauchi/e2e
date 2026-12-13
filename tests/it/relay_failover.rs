@@ -109,6 +109,52 @@ async fn integration_relay_failover() {
     orch.stop().await.expect("Failed to stop orchestrator");
 }
 
+/// A client may sync through any relay of the test, so a clock step moves
+/// each of them, not only the first (vauchi/private#1635).
+// @internal
+#[tokio::test]
+async fn integration_a_clock_step_moves_every_relay() {
+    let mut orch =
+        Orchestrator::with_config(OrchestratorConfig::multi_relay_transport_isolation(2));
+    orch.start().await.expect("Failed to start orchestrator");
+
+    let epoch = orch
+        .advance_clocks_a_minute()
+        .await
+        .expect("the clocks move a minute on");
+
+    for index in 0..2 {
+        let clock = orch.relay_ohttp_clock(index).expect("relay");
+        assert!(
+            clock >= epoch,
+            "relay {index}'s clock {clock} was left behind the step to {epoch}"
+        );
+    }
+    orch.stop().await.expect("Failed to stop orchestrator");
+}
+
+/// A stopped relay has no clock to set; the step moves the ones that run.
+// @internal
+#[tokio::test]
+async fn integration_a_clock_step_passes_over_a_stopped_relay() {
+    let mut orch =
+        Orchestrator::with_config(OrchestratorConfig::multi_relay_transport_isolation(2));
+    orch.start().await.expect("Failed to start orchestrator");
+    orch.stop_relay(0).await.expect("Failed to stop relay 0");
+
+    let epoch = orch
+        .advance_clocks_a_minute()
+        .await
+        .expect("the clocks of the running relay move a minute on");
+
+    let clock = orch.relay_ohttp_clock(1).expect("relay 1");
+    assert!(
+        clock >= epoch,
+        "relay 1's clock {clock} was left behind the step to {epoch}"
+    );
+    orch.stop().await.expect("Failed to stop orchestrator");
+}
+
 // @scenario: relay_network:Updates queued during outage delivered after recovery
 /// Integration test: Updates during relay outage sync after recovery.
 /// Tags: integration, relay, offline
