@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 
 use vauchi_core::{FieldVisibility, Vauchi, VauchiEvent};
 
-use super::super::{ContactCard, ContactFieldVisibility, VisibilitySource};
+use super::super::{
+    ContactCard, ContactFieldVisibility, ContactLifecycle, ContactLifecycleAction, VisibilitySource,
+};
 use super::support::{core_error, find_contact, to_e2e_card};
 use crate::error::{E2eError, E2eResult};
 
@@ -142,4 +144,40 @@ pub(super) fn list_alerts(vauchi: &mut Vauchi) -> E2eResult<Vec<String>> {
     vauchi.surface_pending_safety_alerts().map_err(core_error)?;
     let lines = lines.lock().expect("alert sink").clone();
     Ok(lines)
+}
+
+/// `contacts archive|unarchive|ignore|unignore|block|unblock`.
+pub(super) fn apply_lifecycle(
+    vauchi: &Vauchi,
+    contact: &str,
+    action: ContactLifecycleAction,
+) -> E2eResult<()> {
+    let contact = find_contact(vauchi, contact)?
+        .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
+    let id = contact.id();
+    match action {
+        ContactLifecycleAction::Archive if !contact.is_exchanged() => {
+            return Err(E2eError::device("Only exchanged contacts can be archived"));
+        }
+        ContactLifecycleAction::Archive => vauchi.archive_contact(id),
+        ContactLifecycleAction::Unarchive => vauchi.unarchive_contact(id),
+        ContactLifecycleAction::Ignore => vauchi.ignore_contact(id),
+        ContactLifecycleAction::Unignore => vauchi.unignore_contact(id),
+        ContactLifecycleAction::Block if contact.is_blocked() => Ok(()),
+        ContactLifecycleAction::Block => vauchi.block_contact(id),
+        ContactLifecycleAction::Unblock if !contact.is_blocked() => Ok(()),
+        ContactLifecycleAction::Unblock => vauchi.unblock_contact(id),
+    }
+    .map_err(core_error)
+}
+
+/// `contacts show --raw`: the archived, ignored and blocked flags.
+pub(super) fn lifecycle(vauchi: &Vauchi, contact: &str) -> E2eResult<ContactLifecycle> {
+    let contact = find_contact(vauchi, contact)?
+        .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
+    Ok(ContactLifecycle {
+        archived: contact.is_archived(),
+        ignored: contact.is_ignored(),
+        blocked: contact.is_blocked(),
+    })
 }

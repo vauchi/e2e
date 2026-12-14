@@ -12,6 +12,7 @@
 
 mod exchange;
 mod link;
+mod own_card;
 mod owner_state;
 mod support;
 
@@ -22,7 +23,10 @@ use async_trait::async_trait;
 use tempfile::TempDir;
 use vauchi_core::{ContactField, FieldType, SymmetricKey, Vauchi};
 
-use super::{Contact, ContactCard, ContactFieldVisibility, Device, DeviceType, TEST_CLOCK_ENV};
+use super::{
+    Contact, ContactCard, ContactFieldVisibility, ContactLifecycle, ContactLifecycleAction, Device,
+    DeviceType, TEST_CLOCK_ENV,
+};
 use crate::error::{E2eError, E2eResult};
 use support::{
     OpenConfig, blocking, core_error, find_contact, parse_anchor, sync_once, sync_result,
@@ -345,12 +349,16 @@ impl Device for CoreDevice {
         .await
     }
 
-    async fn edit_field(&self, _label: &str, _value: &str) -> E2eResult<()> {
-        Err(Self::not_supported("edit_field"))
+    async fn edit_field(&self, label: &str, value: &str) -> E2eResult<()> {
+        let (label, value) = (label.to_string(), value.to_string());
+        self.with_vauchi(move |vauchi| own_card::edit_field(vauchi, &label, &value))
+            .await
     }
 
-    async fn remove_field(&self, _label: &str) -> E2eResult<()> {
-        Err(Self::not_supported("remove_field"))
+    async fn remove_field(&self, label: &str) -> E2eResult<()> {
+        let label = label.to_string();
+        self.with_vauchi(move |vauchi| own_card::remove_field(vauchi, &label))
+            .await
     }
 
     async fn edit_name(&self, _name: &str) -> E2eResult<()> {
@@ -403,6 +411,22 @@ impl Device for CoreDevice {
 
     async fn clear_contact_override(&self, contact: &str, field: &str) -> E2eResult<()> {
         self.set_override(contact, field, None).await
+    }
+
+    async fn apply_contact_lifecycle(
+        &self,
+        contact: &str,
+        action: ContactLifecycleAction,
+    ) -> E2eResult<()> {
+        let contact = contact.to_string();
+        self.with_vauchi(move |vauchi| owner_state::apply_lifecycle(vauchi, &contact, action))
+            .await
+    }
+
+    async fn contact_lifecycle(&self, contact: &str) -> E2eResult<ContactLifecycle> {
+        let contact = contact.to_string();
+        self.with_vauchi(move |vauchi| owner_state::lifecycle(vauchi, &contact))
+            .await
     }
 
     async fn contact_field_visibility(
