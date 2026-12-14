@@ -240,3 +240,57 @@ async fn an_exchange_is_stamped_on_the_test_clock() {
         .expect("Bob's contacts");
     assert_eq!(stamps, vec![Some(EPOCH)]);
 }
+
+/// The readout is Core's own verdict, the one it sends by. The CLI's
+/// `contacts visibility` reads the contact's legacy rules and shows a new
+/// field as visible though no contact receives it.
+// @internal
+#[tokio::test]
+async fn a_new_field_reads_hidden_for_a_contact_until_it_is_granted() {
+    use crate::device::{ContactFieldVisibility, VisibilitySource};
+
+    let alice = offline_device("alice");
+    let bob = offline_device("bob");
+    alice.create_identity("Alice").await.expect("identity");
+    bob.create_identity("Bob").await.expect("identity");
+    let alice_qr = alice.generate_qr().await.expect("Alice's QR");
+    let bob_qr = bob.generate_qr().await.expect("Bob's QR");
+    bob.complete_exchange(&alice_qr)
+        .await
+        .expect("Bob completes");
+    alice
+        .complete_exchange(&bob_qr)
+        .await
+        .expect("Alice completes");
+
+    alice
+        .add_field("phone", "Mobile", "+12025550900")
+        .await
+        .expect("Alice adds a field");
+    let before = alice
+        .contact_field_visibility("Bob", "Mobile")
+        .await
+        .expect("the readout before a grant");
+    alice
+        .unhide_field_to_contact("Bob", "Mobile")
+        .await
+        .expect("Alice grants the field");
+    let after = alice
+        .contact_field_visibility("Bob", "Mobile")
+        .await
+        .expect("the readout after the grant");
+
+    assert_eq!(
+        (before, after),
+        (
+            ContactFieldVisibility {
+                visible: false,
+                source: VisibilitySource::Inherited,
+            },
+            ContactFieldVisibility {
+                visible: true,
+                source: VisibilitySource::Override,
+            },
+        )
+    );
+}
