@@ -16,6 +16,7 @@ use tokio::sync::RwLock;
 
 use crate::device::TEST_CLOCK_ENV;
 use crate::error::{E2eError, E2eResult};
+use crate::ohttp_anchor::unix_now;
 use crate::relay_manager::RelayManager;
 use crate::user::User;
 
@@ -40,7 +41,7 @@ impl ClockSteps {
         relays: Option<&RelayManager>,
         users: impl IntoIterator<Item = &'a Arc<RwLock<User>>>,
     ) -> E2eResult<u64> {
-        let epoch = next_minute(self.last(), crate::ohttp_anchor::unix_now());
+        let epoch = next_minute(self.last(), unix_now());
         self.set_to(epoch, relays, users).await?;
         Ok(epoch)
     }
@@ -50,7 +51,7 @@ impl ClockSteps {
     /// moves on from there. Devices hold the epoch until the next set, as
     /// the CLI's `e2e-test-clock` build does; CLI devices and the relays
     /// must be built with `e2e-test-clock`. A stopped relay is passed over:
-    /// the orchestrator puts it back on the last step when it restarts it.
+    /// [`restart_relay`](Self::restart_relay) puts it back on the clocks.
     pub(crate) async fn set_to<'a>(
         &self,
         epoch: u64,
@@ -75,6 +76,31 @@ impl ClockSteps {
         }
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(epoch);
         Ok(())
+    }
+
+    /// Restarts relay `index` without moving its clock back. A restarted
+    /// relay comes back on the system clock; once the test has set the
+    /// clocks, it is put on the later of the last set and the clock it ran
+    /// on before the restart. Real time may have run past the last set by
+    /// then, and a relay stopped over a set still runs from an older one.
+    pub(crate) async fn restart_relay(
+        &self,
+        relays: &mut RelayManager,
+        index: usize,
+    ) -> E2eResult<()> {
+        let stopped_at = unix_now();
+        let ran_on = relays
+            .relay(index)
+            .map(|relay| relay.ohttp_clock.now(stopped_at));
+        relays.restart_relay(index).await?;
+        let Some(last) = self.last() else {
+            return Ok(());
+        };
+        let relay = relays
+            .relay(index)
+            .ok_or_else(|| E2eError::relay(format!("Relay {index} not found")))?;
+        let carried = ran_on.map_or(0, |clock| clock + unix_now().saturating_sub(stopped_at));
+        relay.set_ohttp_clock(last.max(carried)).await
     }
 }
 

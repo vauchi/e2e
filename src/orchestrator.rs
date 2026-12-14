@@ -689,15 +689,11 @@ impl Orchestrator {
             .ok_or_else(|| E2eError::scenario("No relay available"))
     }
 
-    /// Restart a specific relay (for failover testing).
-    /// A restarted relay comes back on the system clock; after a clock step
-    /// it is put back on the step the devices hold.
+    /// Restart a specific relay (for failover testing), without moving its
+    /// clock back ([`ClockSteps::restart_relay`]).
     pub async fn restart_relay(&mut self, index: usize) -> E2eResult<()> {
         if let Some(rm) = &mut self.relay_manager {
-            rm.restart_relay(index).await?;
-            if let (Some(epoch), Some(relay)) = (self.clock_steps.last(), rm.relay(index)) {
-                relay.set_ohttp_clock(epoch).await?;
-            }
+            self.clock_steps.restart_relay(rm, index).await?;
         }
         Ok(())
     }
