@@ -19,8 +19,8 @@ fn main() {
     let lock = fs::read_to_string("Cargo.lock").expect("the crate's own Cargo.lock");
     let from_checkout = lock
         .split("[[package]]")
-        .find(|package| package.contains("\nname = \"vauchi-core\"\n"))
-        .is_some_and(|core| !core.contains("\nsource = "));
+        .filter(|package| package.contains("\nname = \"vauchi-core\"\n"))
+        .any(|core| !core.contains("\nsource = "));
     if from_checkout {
         println!("cargo:rustc-cfg=core_checkout");
     }
