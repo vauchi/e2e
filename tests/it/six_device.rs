@@ -2,9 +2,122 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Arrange helpers shared by the six-device (A1-A3, B1-B3) certifications.
+//! Arrange helpers shared by the six-device (A1-A3, B1-B3) certifications,
+//! and the bounded convergence wait the multi-device tests share.
 
 use vauchi_e2e_tests::prelude::*;
+
+/// Most sync rounds [`await_convergence`] runs before it fails. Core's
+/// in-process device takes more rounds to converge than the CLI, and not
+/// the same number each run (private#1638).
+pub(crate) const CONVERGENCE_ROUND_LIMIT: usize = 12;
+
+/// What every device held after a sync round, and whether that is the
+/// state a wait is for.
+pub(crate) struct Convergence {
+    pub(crate) reached: bool,
+    pub(crate) held: String,
+}
+
+impl Convergence {
+    /// Reached when every part is; holds every part's report.
+    pub(crate) fn all(parts: impl IntoIterator<Item = Convergence>) -> Convergence {
+        let (mut reached, mut held) = (true, Vec::new());
+        for part in parts {
+            reached &= part.reached;
+            held.push(part.held);
+        }
+        Convergence {
+            reached,
+            held: held.join("; "),
+        }
+    }
+}
+
+/// Runs sync rounds, each on a cohort minute of its own, until `state`
+/// reports convergence. Panics after
+/// [`CONVERGENCE_ROUND_LIMIT`] rounds with what each device held.
+pub(crate) async fn await_convergence<F, Fut>(orch: &Orchestrator, what: &str, mut state: F)
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Convergence>,
+{
+    let mut held = String::new();
+    for round in 1..=CONVERGENCE_ROUND_LIMIT {
+        orch.sync_all_next_minute()
+            .await
+            .expect("sync round should succeed");
+        let observed = state().await;
+        if observed.reached {
+            eprintln!("{what}: converged after {round} sync round(s)");
+            return;
+        }
+        held = observed.held;
+    }
+    panic!("{what}: not converged after {CONVERGENCE_ROUND_LIMIT} sync rounds; held: {held}");
+}
+
+/// Waits until every device of every user lists all of that user's devices.
+pub(crate) async fn await_owner_topology(orch: &Orchestrator) {
+    await_convergence(orch, "linked-device topology", || owner_topology(orch)).await
+}
+
+async fn owner_topology(orch: &Orchestrator) -> Convergence {
+    let mut parts = Vec::new();
+    for user in orch.users() {
+        let user = user.read().await;
+        let expected = user.device_count();
+        let mut listed = Vec::new();
+        for device in user.devices() {
+            listed.push(device.read().await.list_devices().await.map(|d| d.len()));
+        }
+        parts.push(Convergence {
+            reached: listed
+                .iter()
+                .all(|count| matches!(count, Ok(n) if *n == expected)),
+            held: format!("{} devices list {listed:?} of {expected}", user.name()),
+        });
+    }
+    Convergence::all(parts)
+}
+
+/// Whether each of `user`'s devices at `device_indices` lists a contact
+/// named each of `contact_names`.
+pub(crate) async fn contacts_on_devices(
+    user: &SharedUser,
+    device_indices: &[usize],
+    contact_names: &[&str],
+) -> Convergence {
+    let user = user.read().await;
+    let mut reached = true;
+    let mut held = Vec::new();
+    for &index in device_indices {
+        let names = match user.list_contacts_on_device(index).await {
+            Ok(contacts) => contacts.into_iter().map(|c| c.name).collect::<Vec<_>>(),
+            Err(error) => vec![format!("<list failed: {error}>")],
+        };
+        reached &= contact_names
+            .iter()
+            .all(|wanted| names.iter().any(|name| name == wanted));
+        held.push(format!("device {}={names:?}", index + 1));
+    }
+    Convergence {
+        reached,
+        held: format!("{} contacts: {}", user.name(), held.join(" ")),
+    }
+}
+
+/// Waits until all three of Alice's devices list Bob and all three of
+/// Bob's list Alice.
+async fn await_exchanged_contacts(orch: &Orchestrator, alice: &SharedUser, bob: &SharedUser) {
+    await_convergence(orch, "the exchanged contact on all six devices", || async {
+        Convergence::all([
+            contacts_on_devices(alice, &[0, 1, 2], &["Bob"]).await,
+            contacts_on_devices(bob, &[0, 1, 2], &["Alice"]).await,
+        ])
+    })
+    .await
+}
 
 pub(crate) fn exchanged_contact_id(contacts: &[Contact], display_name: &str) -> String {
     contacts
@@ -33,10 +146,16 @@ pub(crate) async fn exchanged_six_device_pair(orch: &mut Orchestrator) -> (Share
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    sync_rounds(orch, 2).await;
+    await_owner_topology(orch).await;
 
     let alice = orch.user("Alice").expect("Alice should exist");
     let bob = orch.user("Bob").expect("Bob should exist");
+    exchange_primaries(orch, &alice, &bob).await;
+    (alice, bob)
+}
+
+/// A1 and B1 exchange; returns once every device of each lists the other.
+pub(crate) async fn exchange_primaries(orch: &Orchestrator, alice: &SharedUser, bob: &SharedUser) {
     {
         let alice = alice.read().await;
         let bob = bob.read().await;
@@ -56,8 +175,7 @@ pub(crate) async fn exchanged_six_device_pair(orch: &mut Orchestrator) -> (Share
             .await
             .expect("A1 should complete exchange");
     }
-    sync_rounds(orch, 2).await;
-    (alice, bob)
+    await_exchanged_contacts(orch, alice, bob).await;
 }
 
 /// `rounds` sync rounds, each on a cohort minute of its own

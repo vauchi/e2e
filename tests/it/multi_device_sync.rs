@@ -18,8 +18,8 @@
 use vauchi_e2e_tests::prelude::*;
 
 use super::six_device::{
-    SharedUser, contact_id_on_device, exchanged_contact_id, exchanged_six_device_pair, sync_rounds,
-    sync_until,
+    SharedUser, await_owner_topology, contact_id_on_device, exchange_primaries,
+    exchanged_contact_id, exchanged_six_device_pair, sync_rounds, sync_until,
 };
 
 async fn next_minute(orch: &Orchestrator) {
@@ -391,13 +391,7 @@ async fn integration_six_device_exchange_and_update_convergence() {
         .await
         .expect("Failed to link all six devices");
 
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("All devices should synchronize linked-device topology");
-    }
-
-    assert_six_device_owner_topology(&orch).await;
+    await_owner_topology(&orch).await;
 
     for (device_index, alice_phone, bob_phone) in [
         (0, "+12025550101", "+12025550201"),
@@ -444,12 +438,7 @@ async fn integration_six_device_single_exchange_convergence() {
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
-    assert_six_device_owner_topology(&orch).await;
+    await_owner_topology(&orch).await;
 
     let alice = orch.user("Alice").expect("Alice should exist");
     let bob = orch.user("Bob").expect("Bob should exist");
@@ -457,43 +446,8 @@ async fn integration_six_device_single_exchange_convergence() {
     // A SINGLE exchange, primary devices only (A1 <-> B1). Secondary devices
     // never exchange — they must rely on the peer registry propagating over
     // owner-device sync.
-    let bob_alice_contact_id = {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("A1 should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("B1 should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("B1 should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("A1 should complete exchange");
-
-        for _ in 0..2 {
-            next_minute(&orch).await;
-            alice
-                .sync_all()
-                .await
-                .expect("Alice devices should synchronize the exchange");
-            bob.sync_all()
-                .await
-                .expect("Bob devices should synchronize the exchange");
-        }
-
-        exchanged_contact_id(
-            &bob.list_contacts_on_device(0)
-                .await
-                .expect("B1 should list contacts after exchange"),
-            "Alice",
-        )
-    };
+    exchange_primaries(&orch, &alice, &bob).await;
+    let bob_alice_contact_id = contact_id_on_device(&bob, 0, "Alice").await;
 
     // Sanity: owner-device sync propagated the Bob contact to A2, even though
     // A2 never exchanged. A failure here is a harness fault, not the registry
@@ -704,57 +658,17 @@ async fn integration_six_device_lost_primary_continuity_certification() {
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
-    assert_six_device_owner_topology(&orch).await;
+    await_owner_topology(&orch).await;
 
     let alice = orch.user("Alice").expect("Alice should exist");
     let bob = orch.user("Bob").expect("Bob should exist");
 
     // Single exchange, primary devices only (A1 <-> B1).
-    let bob_alice_contact_id = {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("A1 should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("B1 should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("B1 should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("A1 should complete exchange");
-
-        // The ONLY rounds A1 ever syncs: enough owner-device sync for the
-        // siblings to learn the Bob contact + shared_key. After this, A1 is
-        // permanently lost.
-        for _ in 0..2 {
-            next_minute(&orch).await;
-            alice
-                .sync_all()
-                .await
-                .expect("Alice devices should synchronize the exchange");
-            bob.sync_all()
-                .await
-                .expect("Bob devices should synchronize the exchange");
-        }
-
-        exchanged_contact_id(
-            &bob.list_contacts_on_device(0)
-                .await
-                .expect("B1 should list contacts after exchange"),
-            "Alice",
-        )
-    };
+    // The ONLY rounds A1 ever syncs: enough owner-device sync for the
+    // siblings to learn the Bob contact + shared_key. After this, A1 is
+    // permanently lost.
+    exchange_primaries(&orch, &alice, &bob).await;
+    let bob_alice_contact_id = contact_id_on_device(&bob, 0, "Alice").await;
     let alice_bob_contact_id_on_a2 = {
         let alice = alice.read().await;
         exchanged_contact_id(
@@ -969,46 +883,14 @@ async fn integration_six_device_emergency_alert_certification() {
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
+    await_owner_topology(&orch).await;
 
     let alice = orch.user("Alice").expect("Alice should exist");
     let bob = orch.user("Bob").expect("Bob should exist");
 
     // Single exchange, primary devices only — secondaries never exchange.
-    let bob_alice_contact_id = {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("A1 should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("B1 should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("B1 should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("A1 should complete exchange");
-        for _ in 0..2 {
-            next_minute(&orch).await;
-            alice.sync_all().await.expect("Alice devices should sync");
-            bob.sync_all().await.expect("Bob devices should sync");
-        }
-        exchanged_contact_id(
-            &bob.list_contacts_on_device(0)
-                .await
-                .expect("B1 should list contacts"),
-            "Alice",
-        )
-    };
+    exchange_primaries(&orch, &alice, &bob).await;
+    let bob_alice_contact_id = contact_id_on_device(&bob, 0, "Alice").await;
     let bob_id_on_a2 = {
         let alice = alice.read().await;
         exchanged_contact_id(
@@ -1469,12 +1351,7 @@ async fn integration_six_device_concurrent_field_edits_converge() {
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
-    assert_six_device_owner_topology(&orch).await;
+    await_owner_topology(&orch).await;
     for (device_index, alice_phone, bob_phone) in [
         (0, "+12025550601", "+12025550701"),
         (1, "+12025550602", "+12025550702"),
@@ -2616,32 +2493,6 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
         "A1, A3, A4, and every Bob device must retain A4's permitted update after A2 is revoked; missing on {missing:?}"
     );
     orch.stop().await.expect("Failed to stop orchestrator");
-}
-
-async fn assert_six_device_owner_topology(orch: &Orchestrator) {
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-
-    for (name, user) in [("Alice", &alice), ("Bob", &bob)] {
-        let user = user.read().await;
-        for linked_index in 0..3 {
-            let device = user
-                .device(linked_index)
-                .expect("linked device should exist");
-            let listed = device
-                .read()
-                .await
-                .list_devices()
-                .await
-                .expect("linked device should list owner topology");
-            assert_eq!(
-                listed.len(),
-                3,
-                "{name} device {} must know all three linked devices, got {listed:?}",
-                linked_index + 1
-            );
-        }
-    }
 }
 
 async fn certify_six_device_role(
