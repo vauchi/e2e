@@ -219,6 +219,44 @@ async fn integration_a_relay_restarted_after_time_ran_past_the_last_set_keeps_it
     orch.stop().await.expect("Failed to stop orchestrator");
 }
 
+/// A user added after the clocks stepped joins them on the last step: on
+/// the system clock its QR reads to the others as minutes old, and Core
+/// expires a QR after 300 s (vauchi/private#1635).
+// @internal
+#[tokio::test]
+async fn integration_a_user_added_after_clock_steps_exchanges_with_one_added_before() {
+    let mut orch = Orchestrator::new();
+    orch.start().await.expect("Failed to start orchestrator");
+    orch.add_user("Alice", 1).expect("Failed to add Alice");
+    orch.create_all_identities()
+        .await
+        .expect("Failed to create Alice's identity");
+    for _ in 0..6 {
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("the clocks move a minute on");
+    }
+
+    let carol = orch.add_user("Carol", 1).expect("Failed to add Carol");
+    carol
+        .read()
+        .await
+        .create_identity()
+        .await
+        .expect("Failed to create Carol's identity");
+    orch.exchange("Alice", "Carol")
+        .await
+        .expect("Alice and Carol exchange");
+
+    orch.verify_contact_count("Alice", 1)
+        .await
+        .expect("Alice should have Carol");
+    orch.verify_contact_count("Carol", 1)
+        .await
+        .expect("Carol should have Alice");
+    orch.stop().await.expect("Failed to stop orchestrator");
+}
+
 // @scenario: relay_network:Updates queued during outage delivered after recovery
 /// Integration test: Updates during relay outage sync after recovery.
 /// Tags: integration, relay, offline
