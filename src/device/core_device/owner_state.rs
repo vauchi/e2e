@@ -1,0 +1,103 @@
+// SPDX-FileCopyrightText: 2026 Mattia Egloff <mattia.egloff@pm.me>
+//
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The owner-side emergency and per-contact visibility calls, made as the
+//! CLI's `emergency` and `contacts` commands make them.
+
+use vauchi_core::{FieldVisibility, Vauchi};
+
+use super::super::{ContactFieldVisibility, VisibilitySource};
+use super::support::{core_error, find_contact};
+use crate::error::{E2eError, E2eResult};
+
+pub(super) fn configure_emergency(
+    vauchi: &mut Vauchi,
+    contact_ids: &str,
+    message: &str,
+) -> E2eResult<()> {
+    let contact_ids: Vec<String> = contact_ids
+        .split(',')
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .collect();
+    if contact_ids.is_empty() {
+        return Err(E2eError::device("At least one contact ID is required"));
+    }
+    vauchi
+        .configure_emergency_broadcast(contact_ids, message.to_string(), false)
+        .map_err(core_error)
+}
+
+pub(super) fn send_emergency(vauchi: &mut Vauchi) -> E2eResult<String> {
+    if vauchi
+        .load_emergency_config()
+        .map_err(core_error)?
+        .is_none()
+    {
+        return Err(E2eError::device("No emergency broadcast configured"));
+    }
+    let result = vauchi.send_emergency_broadcast().map_err(core_error)?;
+    Ok(format!(
+        "Emergency broadcast sent: {}/{} contacts reached",
+        result.sent, result.total
+    ))
+}
+
+/// Sets a per-contact override, or clears it when `visible` is `None`.
+pub(super) fn set_override(
+    vauchi: &Vauchi,
+    contact: &str,
+    field: &str,
+    visible: Option<bool>,
+) -> E2eResult<()> {
+    let contact = find_contact(vauchi, contact)?
+        .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
+    let field_id = vauchi.resolve_own_field_id(field).map_err(core_error)?;
+    match visible {
+        Some(visible) => {
+            vauchi.set_contact_visibility_override_and_repropagate(contact.id(), &field_id, visible)
+        }
+        None => vauchi.remove_contact_visibility_override_and_repropagate(contact.id(), &field_id),
+    }
+    .map_err(core_error)
+}
+
+pub(super) fn field_visibility(
+    vauchi: &Vauchi,
+    contact: &str,
+    field: &str,
+) -> E2eResult<ContactFieldVisibility> {
+    let contact = find_contact(vauchi, contact)?
+        .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
+    let card = vauchi
+        .own_card()
+        .map_err(core_error)?
+        .ok_or_else(|| E2eError::device("No own card"))?;
+    let own_field = card
+        .fields()
+        .iter()
+        .find(|candidate| candidate.label() == field)
+        .ok_or_else(|| E2eError::device(format!("No own field labelled {field:?}")))?;
+    let overrides = vauchi
+        .get_contact_visibility_overrides(contact.id())
+        .map_err(core_error)?;
+    if let Some(visible) = overrides.get(own_field.id()) {
+        return Ok(ContactFieldVisibility {
+            visible: *visible,
+            source: VisibilitySource::Override,
+        });
+    }
+    let rules = contact
+        .visibility_rules()
+        .ok_or_else(|| E2eError::device("Imported contacts have no visibility rules"))?;
+    let visible = match rules.get(own_field.id()) {
+        FieldVisibility::Everyone => true,
+        FieldVisibility::Contacts(allowed) => allowed.contains(&contact.id().to_string()),
+        _ => false,
+    };
+    Ok(ContactFieldVisibility {
+        visible,
+        source: VisibilitySource::Inherited,
+    })
+}

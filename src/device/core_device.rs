@@ -12,6 +12,7 @@
 
 mod exchange;
 mod link;
+mod owner_state;
 mod support;
 
 use std::collections::HashMap;
@@ -21,7 +22,7 @@ use async_trait::async_trait;
 use tempfile::TempDir;
 use vauchi_core::{ContactField, FieldType, SymmetricKey, Vauchi};
 
-use super::{Contact, ContactCard, Device, DeviceType, TEST_CLOCK_ENV};
+use super::{Contact, ContactCard, ContactFieldVisibility, Device, DeviceType, TEST_CLOCK_ENV};
 use crate::error::{E2eError, E2eResult};
 use support::{
     OpenConfig, blocking, core_error, find_contact, parse_anchor, sync_once, sync_result,
@@ -92,6 +93,17 @@ impl CoreDevice {
     ) -> E2eResult<T> {
         let open_config = self.open_config.clone();
         blocking(move || work(&mut open_config.open()?)).await
+    }
+
+    async fn set_override(
+        &self,
+        contact: &str,
+        field: &str,
+        visible: Option<bool>,
+    ) -> E2eResult<()> {
+        let (contact, field) = (contact.to_string(), field.to_string());
+        self.with_vauchi(move |vauchi| owner_state::set_override(vauchi, &contact, &field, visible))
+            .await
     }
 
     fn not_supported(what: &str) -> E2eError {
@@ -372,16 +384,37 @@ impl Device for CoreDevice {
     }
 
     async fn hide_field_from_contact(&self, contact: &str, field: &str) -> E2eResult<()> {
+        self.set_override(contact, field, Some(false)).await
+    }
+
+    async fn unhide_field_to_contact(&self, contact: &str, field: &str) -> E2eResult<()> {
+        self.set_override(contact, field, Some(true)).await
+    }
+
+    async fn clear_contact_override(&self, contact: &str, field: &str) -> E2eResult<()> {
+        self.set_override(contact, field, None).await
+    }
+
+    async fn contact_field_visibility(
+        &self,
+        contact: &str,
+        field: &str,
+    ) -> E2eResult<ContactFieldVisibility> {
         let (contact, field) = (contact.to_string(), field.to_string());
+        self.with_vauchi(move |vauchi| owner_state::field_visibility(vauchi, &contact, &field))
+            .await
+    }
+
+    async fn configure_emergency(&self, contact_ids: &str, message: &str) -> E2eResult<()> {
+        let (contact_ids, message) = (contact_ids.to_string(), message.to_string());
         self.with_vauchi(move |vauchi| {
-            let contact = find_contact(vauchi, &contact)?
-                .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
-            let field_id = vauchi.resolve_own_field_id(&field).map_err(core_error)?;
-            vauchi
-                .set_contact_visibility_override_and_repropagate(contact.id(), &field_id, false)
-                .map_err(core_error)
+            owner_state::configure_emergency(vauchi, &contact_ids, &message)
         })
         .await
+    }
+
+    async fn send_emergency(&self) -> E2eResult<String> {
+        self.with_vauchi(owner_state::send_emergency).await
     }
 }
 
