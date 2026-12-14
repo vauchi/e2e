@@ -20,6 +20,8 @@ use std::time::Duration;
 use tokio::time::sleep;
 use vauchi_e2e_tests::prelude::*;
 
+use super::six_device::{await_convergence, contacts_on_devices};
+
 // @scenario: sync_updates:Offline device catches up on reconnect
 /// Integration test: Offline device catches up on reconnect.
 /// Tags: integration, offline, sync
@@ -135,16 +137,13 @@ async fn integration_offline_catchup() {
         );
     }
 
-    // Step 4: Device A3 comes online (syncs)
-    {
-        let alice = alice.read().await;
-        alice.sync_device(2).await.expect("Failed to sync device 2");
-    }
+    // Step 4: Device A3 comes online and syncs with the others.
+    await_convergence(&orch, "A3 catching up on three contacts", || {
+        contacts_on_devices(&alice, &[2], &["Bob", "Carol", "Dave"])
+    })
+    .await;
 
-    // Step 5: Verify A3 catches up.
-    // Known limitation: device sync bug (#38) may prevent secondary devices
-    // from receiving contacts. We assert on device 0 which is known to work,
-    // and add a soft check on device 2.
+    // Step 5: Verify A3 caught up, and the primary kept its contacts.
     {
         let alice = alice.read().await;
         let contacts_2 = alice
@@ -221,11 +220,11 @@ async fn integration_card_catchup() {
         alice.sync_device(0).await.expect("Failed to sync device 0");
     }
 
-    // Now device A2 comes back online
-    {
-        let alice = alice.read().await;
-        alice.sync_device(1).await.expect("Failed to sync device 1");
-    }
+    // Now device A2 comes back online and syncs with the others.
+    await_convergence(&orch, "A2 catching up on Bob", || {
+        contacts_on_devices(&alice, &[1], &["Bob"])
+    })
+    .await;
 
     // Verify device 0 has Bob as a contact (exchange + card update received)
     {
@@ -364,10 +363,10 @@ async fn integration_extended_offline() {
     }
 
     // Now A2 comes online after extended offline period
-    {
-        let alice = alice.read().await;
-        alice.sync_device(1).await.expect("Failed to sync device 1");
-    }
+    await_convergence(&orch, "A2 catching up on two contacts", || {
+        contacts_on_devices(&alice, &[1], &["Bob", "Carol"])
+    })
+    .await;
 
     // Verify device 1 (was offline) after extended catchup
     {

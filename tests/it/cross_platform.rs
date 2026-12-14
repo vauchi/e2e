@@ -19,6 +19,8 @@
 
 use vauchi_e2e_tests::prelude::*;
 
+use super::six_device::{await_convergence, contacts_on_devices};
+
 /// Serialise Maestro-driven device tests. Maestro's single-process XCTest
 /// driver on macOS and the `adb`/emulator bridge on the host do not tolerate
 /// concurrent flows reliably, so the iOS and Android simulator tests take this
@@ -176,26 +178,13 @@ async fn integration_device_link_then_exchange_and_sync() {
         .await
         .expect("Alice-Bob exchange failed");
 
-    // Secondary devices need an explicit sync round to receive contacts added
-    // on the primary device, on a minute after the exchange's last round.
-    orch.sync_all_next_minute()
-        .await
-        .expect("Final sync failed");
-
+    // Secondary devices receive contacts added on the primary device through
+    // sync rounds after the exchange.
     let alice = orch.user("Alice").expect("Alice should exist");
-    for device_index in 0..2 {
-        let contacts = alice
-            .read()
-            .await
-            .list_contacts_on_device(device_index)
-            .await
-            .unwrap_or_else(|_| panic!("Alice device {} should list contacts", device_index));
-        assert!(
-            contacts.iter().any(|c| c.name == "Bob"),
-            "Alice device {} should have Bob as a contact after exchange and sync",
-            device_index
-        );
-    }
+    await_convergence(&orch, "Bob on both of Alice's devices", || {
+        contacts_on_devices(&alice, &[0, 1], &["Bob"])
+    })
+    .await;
 
     let bob = orch.user("Bob").expect("Bob should exist");
     let contacts = bob

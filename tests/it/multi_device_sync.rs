@@ -18,8 +18,8 @@
 use vauchi_e2e_tests::prelude::*;
 
 use super::six_device::{
-    SharedUser, await_owner_topology, contact_id_on_device, exchange_primaries,
-    exchanged_contact_id, exchanged_six_device_pair, sync_rounds, sync_until,
+    Convergence, SharedUser, await_convergence, await_owner_topology, contact_id_on_device,
+    exchange_primaries, exchanged_contact_id, exchanged_six_device_pair, sync_rounds, sync_until,
 };
 
 async fn next_minute(orch: &Orchestrator) {
@@ -324,28 +324,22 @@ async fn integration_cross_device_card_convergence() {
         }
     }
 
-    // Multiple sync rounds to converge
-    {
-        let alice = alice.read().await;
-        alice.sync_all().await.expect("Failed to sync (round 1)");
-        next_minute(&orch).await;
-        alice.sync_all().await.expect("Failed to sync (round 2)");
-    }
-
-    // All 3 fields should be visible on the primary device
-    {
-        let alice = alice.read().await;
-        let card = alice.get_card().await.expect("Failed to get card");
-        for i in 0..3 {
-            let expected_value = format!("value{}", i);
-            assert!(
-                card.fields.iter().any(|f| f.value == expected_value),
-                "Card should contain 'value{}' after cross-device sync, got: {:?}",
-                i,
-                card.fields.iter().map(|f| &f.value).collect::<Vec<_>>()
-            );
-        }
-    }
+    // All 3 fields should become visible on the primary device
+    await_convergence(
+        &orch,
+        "every device's field on Alice's primary card",
+        || async {
+            let values = match alice.read().await.get_card().await {
+                Ok(card) => card.fields.into_iter().map(|f| f.value).collect(),
+                Err(error) => vec![format!("<card unreadable: {error}>")],
+            };
+            Convergence {
+                reached: (0..3).all(|i| values.contains(&format!("value{i}"))),
+                held: format!("A1 card values {values:?}"),
+            }
+        },
+    )
+    .await;
 
     orch.stop().await.expect("Failed to stop orchestrator");
 }
