@@ -15,6 +15,8 @@
 
 use vauchi_e2e_tests::prelude::*;
 
+use crate::six_device::contact_id_on_device;
+
 // @scenario: message_delivery.feature:Receive acknowledgment when update is delivered
 /// Integration test: Card update delivered end-to-end via relay.
 /// Tags: integration, delivery, relay
@@ -44,34 +46,60 @@ async fn integration_card_update_delivered_via_relay() {
         .await
         .expect("every clock moves a minute on");
 
-    // Alice updates her card
+    // Alice updates her card and shows the new field to Bob: a new field
+    // is hidden until it is granted.
+    let bob_at_alice = contact_id_on_device(&alice, 0, "Bob").await;
     {
         let alice = alice.read().await;
         alice
             .add_field("email", "Email", "alice@example.com")
             .await
             .expect("Failed to add email field");
+        alice
+            .device(0)
+            .expect("Alice's device")
+            .read()
+            .await
+            .unhide_field_to_contact(&bob_at_alice, "Email")
+            .await
+            .expect("Failed to show the email field to Bob");
         alice.sync_all().await.expect("Failed to sync Alice");
     }
 
-    // Bob syncs to receive the update
-    {
+    // Bob reads the update in the minute Alice wrote it or the one after:
+    // the relay publishes a minute's writes when that minute has passed.
+    let mut emails_at_bob = Vec::new();
+    for _ in 0..3 {
         let bob = bob.read().await;
         bob.sync_all().await.expect("Failed to sync Bob");
-    }
-
-    // Verify Bob received Alice's contact
-    {
-        let bob = bob.read().await;
-        let contacts = bob
-            .list_contacts_on_device(0)
+        emails_at_bob = bob
+            .get_contact_card("Alice")
             .await
-            .expect("Failed to list contacts");
-        assert!(
-            contacts.iter().any(|c| c.name == "Alice"),
-            "Bob should have Alice as a contact after delivery"
-        );
+            .expect("Failed to read Bob's card of Alice")
+            .expect("Bob should have Alice as a contact after delivery")
+            .fields
+            .into_iter()
+            .filter(|field| field.label == "Email")
+            .map(|field| field.value)
+            .collect();
+        if !emails_at_bob.is_empty() {
+            break;
+        }
+        orch.advance_clocks_a_minute()
+            .await
+            .expect("every clock moves a minute on");
+        alice
+            .read()
+            .await
+            .sync_all()
+            .await
+            .expect("Failed to sync Alice");
     }
+    assert_eq!(
+        emails_at_bob,
+        ["alice@example.com"],
+        "Bob's card of Alice must hold the address she added"
+    );
 
     orch.stop().await.expect("Failed to stop orchestrator");
 }
