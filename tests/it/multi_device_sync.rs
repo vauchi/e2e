@@ -18,8 +18,8 @@
 use vauchi_e2e_tests::prelude::*;
 
 use super::six_device::{
-    Convergence, SharedUser, await_convergence, await_owner_topology, contact_id_on_device,
-    exchange_primaries, exchanged_contact_id, exchanged_six_device_pair, sync_rounds, sync_until,
+    Convergence, SharedUser, await_convergence, contact_id_on_device, exchange_primaries,
+    exchanged_contact_id, exchanged_six_device_pair, linked_six_devices, sync_rounds, sync_until,
 };
 
 async fn next_minute(orch: &Orchestrator) {
@@ -374,18 +374,7 @@ async fn integration_six_device_exchange_and_update_convergence() {
         "certification traffic must traverse a distinct OHTTP origin"
     );
 
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-
-    await_owner_topology(&orch).await;
+    linked_six_devices(&mut orch).await;
 
     for (device_index, alice_phone, bob_phone) in [
         (0, "+12025550101", "+12025550201"),
@@ -422,20 +411,7 @@ async fn integration_six_device_exchange_and_update_convergence() {
 async fn integration_six_device_single_exchange_convergence() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    await_owner_topology(&orch).await;
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
+    let (alice, bob) = linked_six_devices(&mut orch).await;
 
     // A SINGLE exchange, primary devices only (A1 <-> B1). Secondary devices
     // never exchange — they must rely on the peer registry propagating over
@@ -642,20 +618,7 @@ async fn integration_six_device_single_exchange_convergence() {
 async fn integration_six_device_lost_primary_continuity_certification() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    await_owner_topology(&orch).await;
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
+    let (alice, bob) = linked_six_devices(&mut orch).await;
 
     // Single exchange, primary devices only (A1 <-> B1).
     // The ONLY rounds A1 ever syncs: enough owner-device sync for the
@@ -867,20 +830,7 @@ async fn poll_bob_devices_for_alert(
 async fn integration_six_device_emergency_alert_certification() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    await_owner_topology(&orch).await;
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
+    let (alice, bob) = linked_six_devices(&mut orch).await;
 
     // Single exchange, primary devices only — secondaries never exchange.
     exchange_primaries(&orch, &alice, &bob).await;
@@ -1335,17 +1285,7 @@ async fn integration_six_device_duplicate_ohttp_delivery_converges_exact_values(
 async fn integration_six_device_concurrent_field_edits_converge() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    await_owner_topology(&orch).await;
+    let (alice, bob) = linked_six_devices(&mut orch).await;
     for (device_index, alice_phone, bob_phone) in [
         (0, "+12025550601", "+12025550701"),
         (1, "+12025550602", "+12025550702"),
@@ -1353,9 +1293,6 @@ async fn integration_six_device_concurrent_field_edits_converge() {
     ] {
         certify_six_device_role(&orch, device_index, alice_phone, bob_phone).await;
     }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
 
     {
         let alice = alice.read().await;

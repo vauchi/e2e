@@ -58,7 +58,7 @@ where
 }
 
 /// Waits until every device of every user lists all of that user's devices.
-pub(crate) async fn await_owner_topology(orch: &Orchestrator) {
+async fn await_owner_topology(orch: &Orchestrator) {
     await_convergence(orch, "linked-device topology", || owner_topology(orch)).await
 }
 
@@ -136,6 +136,14 @@ pub(crate) type SharedUser = std::sync::Arc<tokio::sync::RwLock<User>>;
 /// Three linked devices per user through split OHTTP, A1<->B1 exchanged,
 /// and the exchange synchronized to every linked device.
 pub(crate) async fn exchanged_six_device_pair(orch: &mut Orchestrator) -> (SharedUser, SharedUser) {
+    let (alice, bob) = linked_six_devices(orch).await;
+    exchange_primaries(orch, &alice, &bob).await;
+    (alice, bob)
+}
+
+/// Three linked devices per user through split OHTTP, once every device
+/// lists all three of its user's devices.
+pub(crate) async fn linked_six_devices(orch: &mut Orchestrator) -> (SharedUser, SharedUser) {
     orch.add_user_split_ohttp("Alice", 3)
         .expect("Failed to add Alice through split OHTTP");
     orch.add_user_split_ohttp("Bob", 3)
@@ -147,11 +155,10 @@ pub(crate) async fn exchanged_six_device_pair(orch: &mut Orchestrator) -> (Share
         .await
         .expect("Failed to link all six devices");
     await_owner_topology(orch).await;
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-    exchange_primaries(orch, &alice, &bob).await;
-    (alice, bob)
+    (
+        orch.user("Alice").expect("Alice should exist"),
+        orch.user("Bob").expect("Bob should exist"),
+    )
 }
 
 /// A1 and B1 exchange; returns once every device of each lists the other.
