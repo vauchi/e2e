@@ -1305,11 +1305,28 @@ async fn integration_six_device_concurrent_field_edits_converge() {
             .await
             .expect("A1 should permit Bob to receive the field");
     }
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("field setup should synchronize");
-    }
+    let field_reached_all_devices = sync_until(&orch, 8, || async {
+        let alice = alice.read().await;
+        for device_index in 0..3 {
+            let has_field = alice
+                .get_card_on_device(device_index)
+                .await
+                .is_ok_and(|card| {
+                    card.fields
+                        .iter()
+                        .any(|f| f.label == "ConcurrentPhone" && f.value == "+12025550500")
+                });
+            if !has_field {
+                return false;
+            }
+        }
+        true
+    })
+    .await;
+    assert!(
+        field_reached_all_devices,
+        "ConcurrentPhone=+12025550500 should reach all three of Alice's devices"
+    );
 
     // Do not sync between the edits: both devices author a competing update
     // from the same pre-edit field state. ADR-020 resolves the conflict by
@@ -1337,6 +1354,12 @@ async fn integration_six_device_concurrent_field_edits_converge() {
     a1_edit.expect("A1 concurrent edit should succeed");
     a2_edit.expect("A2 concurrent edit should succeed");
 
+    // Observed on Core 4ced9cc79 (in-process device): a direct sync in the
+    // cohort minute the wait above ended in gave the relay no forward to
+    // hold; in the next minute it does.
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("clocks should move to the next cohort minute");
     orch.arm_ohttp_reorder_next_forward()
         .await
         .expect("E2E OHTTP relay should arm one reordered delivery");
