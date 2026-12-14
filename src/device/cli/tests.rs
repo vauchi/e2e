@@ -74,6 +74,41 @@ fn a_sync_the_cli_skipped_as_too_soon_is_an_error() {
     );
 }
 
+/// Only the CLI's own info line marks a skipped sync; a completed sync can
+/// print rows of the contacts' data, which may hold the same words.
+// @internal
+#[test]
+fn a_completed_sync_whose_output_quotes_the_skip_line_is_done() {
+    sync_result(&sync_exited(
+        0,
+        "\n\u{2713} Sync complete: 1 received\n  Bob updated Note: Sync skipped: too soon since last sync\n",
+        "",
+    ))
+    .expect("a sync that completed is done");
+}
+
+/// The CLI styles its info icon when colour is forced on it.
+// @internal
+#[test]
+fn a_skip_line_with_a_styled_icon_is_still_a_skipped_sync() {
+    let error = sync_result(&sync_exited(
+        0,
+        "\u{1b}[34m\u{1b}[1m\u{2139}\u{1b}[0m Sync skipped: too soon since last sync\n",
+        "",
+    ))
+    .expect_err("a skipped sync did nothing");
+
+    assert!(
+        matches!(
+            error,
+            E2eError::SyncTooSoon {
+                retry_after_secs: None
+            }
+        ),
+        "{error}"
+    );
+}
+
 // @internal
 #[test]
 fn a_sync_the_cli_failed_is_an_error_carrying_its_stderr() {
