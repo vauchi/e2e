@@ -1306,26 +1306,14 @@ async fn integration_six_device_concurrent_field_edits_converge() {
             .expect("A1 should permit Bob to receive the field");
     }
     let field_reached_all_devices = sync_until(&orch, 8, || async {
-        let alice = alice.read().await;
-        for device_index in 0..3 {
-            let has_field = alice
-                .get_card_on_device(device_index)
-                .await
-                .is_ok_and(|card| {
-                    card.fields
-                        .iter()
-                        .any(|f| f.label == "ConcurrentPhone" && f.value == "+12025550500")
-                });
-            if !has_field {
-                return false;
-            }
-        }
-        true
+        missing_six_device_phone_cards(&alice, &bob, "ConcurrentPhone", "+12025550500")
+            .await
+            .is_empty()
     })
     .await;
     assert!(
         field_reached_all_devices,
-        "ConcurrentPhone=+12025550500 should reach all three of Alice's devices"
+        "ConcurrentPhone=+12025550500 should reach Alice's three devices and Bob's three"
     );
 
     // Do not sync between the edits: both devices author a competing update
