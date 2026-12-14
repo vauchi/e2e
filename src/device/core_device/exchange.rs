@@ -4,6 +4,11 @@
 
 //! QR exchange for [`super::CoreDevice`]: both sides show a QR, then each
 //! completes with the other's, as two people at a table would.
+//!
+//! Built against a Core checkout (`core_checkout`, see `build.rs`), each
+//! side's signed device registry travels beside its QR and is saved with the
+//! contact: a cohort writer addresses a contact only through that registry
+//! (vauchi/private#1641). The pinned Core release has neither call.
 
 use vauchi_core::Identity;
 use vauchi_core::Vauchi;
@@ -55,7 +60,7 @@ pub(super) fn start(vauchi: &mut Vauchi, password: &str) -> E2eResult<(String, P
         .qr_resume_secret()
         .ok_or_else(|| E2eError::device("QR session has no resume secret"))?;
     Ok((
-        our_qr.clone(),
+        carried::shown(vauchi, &our_qr)?,
         PendingExchange {
             resume_secret,
             our_qr,
@@ -69,6 +74,7 @@ pub(super) fn complete(
     pending: PendingExchange,
     their_qr: &str,
 ) -> E2eResult<()> {
+    let (their_qr, their_registry) = carried::scanned(their_qr)?;
     let their_qr = ExchangeQR::from_data_string(their_qr).map_err(core_error)?;
     let our_qr = ExchangeQR::from_data_string(&pending.our_qr).map_err(core_error)?;
     let (identity, card) = owned_identity(vauchi, password)?;
@@ -107,9 +113,7 @@ pub(super) fn complete(
     let (ratchet, is_initiator) = session
         .build_exchange_ratchet(&contact)
         .map_err(debug_error)?;
-    vauchi
-        .save_exchanged_contact(&contact, &ratchet, is_initiator)
-        .map_err(core_error)?;
+    carried::save(vauchi, &contact, &ratchet, is_initiator, &their_registry)?;
 
     // The first card gives the responder its receive chain, so both sides
     // can send updates. A card with no fields yet has nothing to queue
@@ -121,6 +125,77 @@ pub(super) fn complete(
             tracing::debug!("initial card not queued: {error}");
             Ok(())
         }
+    }
+}
+
+#[cfg(not(core_checkout))]
+mod carried {
+    use vauchi_core::crypto::ratchet::DoubleRatchetState;
+    use vauchi_core::{Contact, Vauchi};
+
+    use super::super::support::core_error;
+    use crate::error::E2eResult;
+
+    pub(super) fn shown(_vauchi: &Vauchi, qr: &str) -> E2eResult<String> {
+        Ok(qr.to_string())
+    }
+
+    pub(super) fn scanned(shown: &str) -> E2eResult<(&str, ())> {
+        Ok((shown, ()))
+    }
+
+    pub(super) fn save(
+        vauchi: &Vauchi,
+        contact: &Contact,
+        ratchet: &DoubleRatchetState,
+        is_initiator: bool,
+        _their_registry: &(),
+    ) -> E2eResult<()> {
+        vauchi
+            .save_exchanged_contact(contact, ratchet, is_initiator)
+            .map_err(core_error)
+    }
+}
+
+#[cfg(core_checkout)]
+mod carried {
+    use vauchi_core::crypto::ratchet::DoubleRatchetState;
+    use vauchi_core::identity::RegistryBroadcast;
+    use vauchi_core::{Contact, Vauchi};
+
+    use super::super::support::core_error;
+    use super::debug_error;
+    use crate::error::{E2eError, E2eResult};
+
+    /// Not in a QR's base64, so the first one ends the QR.
+    const REGISTRY_FOLLOWS: char = '|';
+
+    pub(super) fn shown(vauchi: &Vauchi, qr: &str) -> E2eResult<String> {
+        let (registry, _device_key) = vauchi.cohort_exchange_bootstrap().map_err(core_error)?;
+        Ok(format!("{qr}{REGISTRY_FOLLOWS}{}", registry.to_json()))
+    }
+
+    pub(super) fn scanned(shown: &str) -> E2eResult<(&str, RegistryBroadcast)> {
+        let (qr, registry) = shown
+            .split_once(REGISTRY_FOLLOWS)
+            .ok_or_else(|| E2eError::device("the peer's QR carries no device registry"))?;
+        let registry = RegistryBroadcast::from_json(registry).map_err(debug_error)?;
+        Ok((qr, registry))
+    }
+
+    pub(super) fn save(
+        vauchi: &Vauchi,
+        contact: &Contact,
+        ratchet: &DoubleRatchetState,
+        is_initiator: bool,
+        their_registry: &RegistryBroadcast,
+    ) -> E2eResult<()> {
+        // `true`: both sides complete in one call sequence, so the peer has
+        // saved or is about to; no restore is waiting on this exchange.
+        vauchi
+            .save_exchanged_cohort_contact(contact, ratchet, is_initiator, their_registry, true)
+            .map(|_| ())
+            .map_err(core_error)
     }
 }
 

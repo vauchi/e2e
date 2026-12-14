@@ -9,7 +9,9 @@
 # CLI with their Core dependency rewritten to the MR's checkout. A
 # `[patch]` cannot do this, because the exact `version = "=X"` pins refuse
 # a Core of another version. Never committed: the job's clones are thrown
-# away.
+# away. build.rs sees the checkout in Cargo.lock and sets `core_checkout`,
+# under which the in-process device exchanges as Core main needs
+# (vauchi/private#1641).
 #
 # Usage: ci/point-core-at.sh <core-dir> <Cargo.toml>
 
