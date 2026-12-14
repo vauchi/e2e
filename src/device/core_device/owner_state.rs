@@ -7,7 +7,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use vauchi_core::{FieldVisibility, Vauchi, VauchiEvent};
+use vauchi_core::{Vauchi, VauchiEvent};
 
 use super::super::{
     ContactCard, ContactFieldVisibility, ContactLifecycle, ContactLifecycleAction, VisibilitySource,
@@ -67,6 +67,9 @@ pub(super) fn set_override(
     .map_err(core_error)
 }
 
+/// Core's own verdict for one own-card field toward a contact, the one it
+/// sends by. Not the CLI's `contacts visibility`, which reads the contact's
+/// legacy rules and shows a new field as visible before any grant.
 pub(super) fn field_visibility(
     vauchi: &Vauchi,
     contact: &str,
@@ -74,35 +77,21 @@ pub(super) fn field_visibility(
 ) -> E2eResult<ContactFieldVisibility> {
     let contact = find_contact(vauchi, contact)?
         .ok_or_else(|| E2eError::device(format!("Contact not found: {contact}")))?;
-    let card = vauchi
-        .own_card()
-        .map_err(core_error)?
-        .ok_or_else(|| E2eError::device("No own card"))?;
-    let own_field = card
-        .fields()
-        .iter()
-        .find(|candidate| candidate.label() == field)
-        .ok_or_else(|| E2eError::device(format!("No own field labelled {field:?}")))?;
-    let overrides = vauchi
+    let field_id = vauchi.resolve_own_field_id(field).map_err(core_error)?;
+    let overridden = vauchi
         .get_contact_visibility_overrides(contact.id())
+        .map_err(core_error)?
+        .contains_key(&field_id);
+    let visible = vauchi
+        .get_effective_field_visibility(contact.id(), &field_id)
         .map_err(core_error)?;
-    if let Some(visible) = overrides.get(own_field.id()) {
-        return Ok(ContactFieldVisibility {
-            visible: *visible,
-            source: VisibilitySource::Override,
-        });
-    }
-    let rules = contact
-        .visibility_rules()
-        .ok_or_else(|| E2eError::device("Imported contacts have no visibility rules"))?;
-    let visible = match rules.get(own_field.id()) {
-        FieldVisibility::Everyone => true,
-        FieldVisibility::Contacts(allowed) => allowed.contains(&contact.id().to_string()),
-        _ => false,
-    };
     Ok(ContactFieldVisibility {
         visible,
-        source: VisibilitySource::Inherited,
+        source: if overridden {
+            VisibilitySource::Override
+        } else {
+            VisibilitySource::Inherited
+        },
     })
 }
 
@@ -112,8 +101,9 @@ pub(super) fn contact_card(vauchi: &Vauchi, name_or_id: &str) -> E2eResult<Optio
         Some(contact) => Some(contact),
         None => vauchi
             .search_contacts(name_or_id)
-            .ok()
-            .and_then(|found| found.into_iter().next()),
+            .map_err(core_error)?
+            .into_iter()
+            .next(),
     };
     Ok(contact.map(|contact| to_e2e_card(contact.card())))
 }
