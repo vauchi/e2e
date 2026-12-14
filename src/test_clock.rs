@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::RwLock;
 
-use crate::device::TEST_CLOCK_ENV;
+use crate::device::{Device, TEST_CLOCK_ENV};
 use crate::error::{E2eError, E2eResult};
 use crate::ohttp_anchor::unix_now;
 use crate::relay_manager::RelayManager;
@@ -75,6 +75,21 @@ impl ClockSteps {
             }
         }
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(epoch);
+        Ok(())
+    }
+
+    /// Puts devices added after a step on the last one: on the system clock
+    /// they would read the others' QR codes as minutes old.
+    pub(crate) fn join(&self, devices: &[Arc<RwLock<Box<dyn Device>>>]) -> E2eResult<()> {
+        let Some(epoch) = self.last() else {
+            return Ok(());
+        };
+        for device in devices {
+            device
+                .try_write()
+                .map_err(|_| E2eError::device("a device joining the test is already in use"))?
+                .set_command_env(TEST_CLOCK_ENV, &epoch.to_string())?;
+        }
         Ok(())
     }
 

@@ -344,8 +344,7 @@ impl Orchestrator {
             .with_extra_env(self.cli_extra_env()?)
             .build()?;
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
 
         Ok(user)
     }
@@ -366,6 +365,13 @@ impl Orchestrator {
             .build()?;
         user.add_cli_device_running(&relay_url, &self.cli_extra_env()?, cli_path)?;
 
+        let user = self.insert_user(name, user)?;
+        Ok(user)
+    }
+
+    /// Adds `user` to the test, its devices on the clocks' last step.
+    fn insert_user(&mut self, name: String, user: User) -> E2eResult<Arc<RwLock<User>>> {
+        self.clock_steps.join(user.devices())?;
         let user = Arc::new(RwLock::new(user));
         self.users.insert(name, user.clone());
         Ok(user)
@@ -422,8 +428,7 @@ impl Orchestrator {
             .with_extra_env(extra_env)
             .build()?;
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
 
         Ok(user)
     }
@@ -449,8 +454,7 @@ impl Orchestrator {
         let mut user = User::with_relay(&name, &relay_url);
         user.add_maestro_ios_device(&simulator_name, &relay_url)?;
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
         Ok(user)
     }
 
@@ -475,8 +479,7 @@ impl Orchestrator {
         let mut user = User::with_relay(&name, &relay_url);
         user.add_maestro_android_device(&emulator_name, &relay_url)?;
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
         Ok(user)
     }
 
@@ -521,8 +524,7 @@ impl Orchestrator {
             user.add_tui_device(&relay_url, &extra_env)?;
         }
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
         Ok(user)
     }
 
@@ -556,8 +558,7 @@ impl Orchestrator {
             user.add_cli_device_with_env(&relay_url, &extra_env)?;
         }
 
-        let user = Arc::new(RwLock::new(user));
-        self.users.insert(name, user.clone());
+        let user = self.insert_user(name, user)?;
         Ok(user)
     }
 
@@ -578,9 +579,10 @@ impl Orchestrator {
         if let Some(hex) = self.relay_anchor_hex.as_ref() {
             extra_env.insert(CLI_RELAY_ANCHOR_ENV.to_string(), hex.clone());
         }
-        user.write()
-            .await
-            .add_cli_device_with_env(&relay_url, &extra_env)
+        let mut user = user.write().await;
+        let index = user.add_cli_device_with_env(&relay_url, &extra_env)?;
+        self.clock_steps.join(&user.devices()[index..=index])?;
+        Ok(index)
     }
 
     /// Get a user by name.
