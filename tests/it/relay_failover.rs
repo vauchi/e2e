@@ -189,6 +189,36 @@ async fn integration_a_restarted_relay_is_back_on_the_last_clock_step() {
     orch.stop().await.expect("Failed to stop orchestrator");
 }
 
+/// A restart made after real time ran past the last set does not move the
+/// relay's clock back: the relay comes back on the clock it ran on, which
+/// the system clock has not reached (vauchi/private#1635).
+// @internal
+#[tokio::test]
+async fn integration_a_relay_restarted_after_time_ran_past_the_last_set_keeps_its_clock() {
+    let mut orch = Orchestrator::new();
+    orch.start().await.expect("Failed to start orchestrator");
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("the system clock is after 1970")
+        .as_secs();
+    orch.set_clocks(now + 1)
+        .await
+        .expect("the clocks are set a second ahead");
+    sleep(Duration::from_secs(3)).await;
+    let before = orch.relay_ohttp_clock(0).expect("relay 0");
+
+    orch.restart_relay(0)
+        .await
+        .expect("a relay restarts after real time ran past the last set");
+
+    let after = orch.relay_ohttp_clock(0).expect("relay 0");
+    assert!(
+        after >= before,
+        "the restart moved the relay's clock back from {before} to {after}"
+    );
+    orch.stop().await.expect("Failed to stop orchestrator");
+}
+
 // @scenario: relay_network:Updates queued during outage delivered after recovery
 /// Integration test: Updates during relay outage sync after recovery.
 /// Tags: integration, relay, offline
