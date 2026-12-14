@@ -56,12 +56,11 @@ fn a_sync_the_cli_completed_is_done() {
 // @internal
 #[test]
 fn a_sync_the_cli_skipped_as_too_soon_is_an_error() {
-    let error = sync_result(&sync_exited(
-        0,
-        "\u{2139} Sync skipped: too soon since last sync\n",
-        "",
-    ))
-    .expect_err("a skipped sync did nothing");
+    assert_skipped_as_too_soon("\u{2139} Sync skipped: too soon since last sync\n");
+}
+
+fn assert_skipped_as_too_soon(stdout: &str) {
+    let error = sync_result(&sync_exited(0, stdout, "")).expect_err("a skipped sync did nothing");
 
     assert!(
         matches!(
@@ -91,21 +90,8 @@ fn a_completed_sync_whose_output_quotes_the_skip_line_is_done() {
 // @internal
 #[test]
 fn a_skip_line_with_a_styled_icon_is_still_a_skipped_sync() {
-    let error = sync_result(&sync_exited(
-        0,
+    assert_skipped_as_too_soon(
         "\u{1b}[34m\u{1b}[1m\u{2139}\u{1b}[0m Sync skipped: too soon since last sync\n",
-        "",
-    ))
-    .expect_err("a skipped sync did nothing");
-
-    assert!(
-        matches!(
-            error,
-            E2eError::SyncTooSoon {
-                retry_after_secs: None
-            }
-        ),
-        "{error}"
     );
 }
 
