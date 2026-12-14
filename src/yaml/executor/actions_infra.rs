@@ -59,7 +59,7 @@ impl ScenarioExecutor {
     ) -> E2eResult<Option<String>> {
         let idx = self.get_param_usize(&step.params, "index").unwrap_or(0);
         if let Some(manager) = &mut self.relay_manager {
-            manager.restart_relay(idx).await?;
+            self.clock_steps.restart_relay(manager, idx).await?;
         }
         Ok(None)
     }
