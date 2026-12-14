@@ -297,6 +297,16 @@ impl Device for CoreDevice {
         .await
     }
 
+    async fn get_contact_card(&self, name_or_id: &str) -> E2eResult<Option<ContactCard>> {
+        let name_or_id = name_or_id.to_string();
+        self.with_vauchi(move |vauchi| owner_state::contact_card(vauchi, &name_or_id))
+            .await
+    }
+
+    async fn list_alerts(&self) -> E2eResult<Vec<String>> {
+        self.with_vauchi(owner_state::list_alerts).await
+    }
+
     async fn get_card(&self) -> E2eResult<ContactCard> {
         self.with_vauchi(|vauchi| {
             let card = vauchi

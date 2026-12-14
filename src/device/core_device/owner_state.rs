@@ -5,10 +5,12 @@
 //! The owner-side emergency and per-contact visibility calls, made as the
 //! CLI's `emergency` and `contacts` commands make them.
 
-use vauchi_core::{FieldVisibility, Vauchi};
+use std::sync::{Arc, Mutex};
 
-use super::super::{ContactFieldVisibility, VisibilitySource};
-use super::support::{core_error, find_contact};
+use vauchi_core::{FieldVisibility, Vauchi, VauchiEvent};
+
+use super::super::{ContactCard, ContactFieldVisibility, VisibilitySource};
+use super::support::{core_error, find_contact, to_e2e_card};
 use crate::error::{E2eError, E2eResult};
 
 pub(super) fn configure_emergency(
@@ -100,4 +102,44 @@ pub(super) fn field_visibility(
         visible,
         source: VisibilitySource::Inherited,
     })
+}
+
+/// `contacts show --raw`: the exact id or a search hit, and its card.
+pub(super) fn contact_card(vauchi: &Vauchi, name_or_id: &str) -> E2eResult<Option<ContactCard>> {
+    let contact = match vauchi.get_contact(name_or_id).map_err(core_error)? {
+        Some(contact) => Some(contact),
+        None => vauchi
+            .search_contacts(name_or_id)
+            .ok()
+            .and_then(|found| found.into_iter().next()),
+    };
+    Ok(contact.map(|contact| to_e2e_card(contact.card())))
+}
+
+/// `alerts`: the emergency alerts Core surfaces, rendered as the command
+/// renders them.
+pub(super) fn list_alerts(vauchi: &mut Vauchi) -> E2eResult<Vec<String>> {
+    let lines: Arc<Mutex<Vec<String>>> = Arc::default();
+    let sink = Arc::clone(&lines);
+    vauchi.events().on_event(move |event| {
+        if let VauchiEvent::EmergencyAlertReceived {
+            contact_id,
+            message,
+            timestamp,
+            alert_nonce,
+            ..
+        } = event
+        {
+            sink.lock().expect("alert sink").push(format!(
+                "ALERT kind=emergency contact={} nonce={} at={} message={}",
+                contact_id,
+                hex::encode(alert_nonce),
+                timestamp,
+                message
+            ));
+        }
+    });
+    vauchi.surface_pending_safety_alerts().map_err(core_error)?;
+    let lines = lines.lock().expect("alert sink").clone();
+    Ok(lines)
 }
