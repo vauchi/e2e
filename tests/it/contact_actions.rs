@@ -142,6 +142,8 @@ fn e2e_address_field_generates_directions_uri() {
 // E2E: Security — blocked URI schemes
 // Feature: contact_actions.feature @security
 
+/// @scenario: contact_actions:Allowed URI schemes whitelist
+///
 /// Defense-in-depth: javascript: URIs are blocked at two layers:
 /// 1. Input validation: `add_own_field` rejects javascript: for Website fields
 /// 2. Output blocking: `to_uri()` blocks dangerous schemes even for Custom fields
@@ -178,6 +180,7 @@ fn e2e_javascript_uri_blocked_after_exchange() {
     );
 }
 
+/// @scenario: contact_actions:Allowed URI schemes whitelist
 // @internal
 #[test]
 fn e2e_file_uri_blocked_after_exchange() {
