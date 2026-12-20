@@ -229,7 +229,7 @@ mod tests {
         (dir, config)
     }
 
-    // @scenario: message_delivery:Delivery status command shows counts
+    // @internal
     #[test]
     fn test_status_shows_delivery_counts() {
         let (_dir, config) = setup_test_config();
@@ -241,7 +241,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Delivery list with no records
+    // @internal
     #[test]
     fn test_list_empty_shows_no_records() {
         let (_dir, config) = setup_test_config();
@@ -253,7 +253,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Delivery list with filter
+    // @internal
     #[test]
     fn test_list_with_failed_filter() {
         let (_dir, config) = setup_test_config();
@@ -265,7 +265,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Retry tick with no due entries
+    // @internal
     #[test]
     fn test_retry_with_no_due_entries() {
         let (_dir, config) = setup_test_config();
@@ -277,7 +277,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Cleanup removes old records
+    // @internal
     #[test]
     fn test_cleanup_succeeds() {
         let (_dir, config) = setup_test_config();
@@ -289,7 +289,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Failure reason translated to user message
+    // @internal
     #[test]
     fn test_translate_known_reason() {
         let result = translate("connection_timeout");
@@ -300,7 +300,7 @@ mod tests {
         );
     }
 
-    // @scenario: message_delivery:Delivery status formatting
+    // @internal
     #[test]
     fn test_format_delivery_status_queued() {
         let status = vauchi_core::storage::DeliveryStatus::Queued;
@@ -324,7 +324,6 @@ mod tests {
         assert_eq!(format_delivery_status(&status), "delivered");
     }
 
-    // @scenario: message_delivery:ConnectivityDiagnostics report is accessible
     // @scenario: message_delivery.feature:Debug connectivity issues
     #[test]
     fn test_connectivity_diagnostics_returns_report() {

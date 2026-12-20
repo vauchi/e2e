@@ -224,7 +224,7 @@ mod identity_management {
     }
 
     /// Trace: identity_management.feature - Cannot re-initialize
-    // @scenario: identity_management:Cannot re-initialize without force
+    // @internal
     #[test]
     fn test_init_already_initialized_fails() {
         let ctx = CliTestContext::new();
@@ -235,7 +235,7 @@ mod identity_management {
     }
 
     /// Trace: identity_management.feature - Re-initialize with --force
-    // @scenario: identity_management:Re-initialize with force flag
+    // @internal
     #[test]
     fn test_init_force_overwrites_existing_identity() {
         let ctx = CliTestContext::new();
@@ -431,7 +431,6 @@ mod contact_card_management {
     // @scenario: contact_card_management:Add a phone number field
     // @scenario: contact_card_management:Add an email field
     // @scenario: contact_card_management:Add a website field
-    // @scenario: contact_card_management:Add social media fields
     #[rstest]
     #[case::phone("phone", "Mobile", "+1-555-123-4567")]
     #[case::email("email", "Work", "alice@company.com")]
@@ -505,7 +504,7 @@ mod contact_card_management {
     }
 
     /// Trace: contact_card_management.feature - Multiple fields
-    // @scenario: contact_card_management:Add multiple fields to contact card
+    // @internal
     #[test]
     fn test_card_multiple_fields() {
         let ctx = CliTestContext::new();
@@ -560,7 +559,7 @@ mod contact_exchange {
     }
 
     /// Trace: contact_exchange.feature - "Successful QR code exchange"
-    // @scenario: contact_exchange:Successful QR code exchange
+    // @scenario: contact_exchange:Successful QR code exchange with proximity
     #[test]
     fn test_exchange_complete_flow() {
         let alice = CliTestContext::new();
@@ -599,7 +598,7 @@ mod contact_exchange {
 
     /// A second in-person exchange refreshes the pair's channel instead of
     /// leaving the newly-created QR exchange pending.
-    // @scenario: contact_exchange:Repeat in-person exchange of the same pair
+    // @scenario: contact_exchange:Exchange with existing contact
     #[test]
     fn test_exchange_complete_rekeys_existing_contact() {
         let alice = CliTestContext::new();
@@ -631,7 +630,7 @@ mod contact_exchange {
 
     /// Raw contact lists are a machine-readable CLI contract, so they must not
     /// include the human-facing list header.
-    // @scenario: contact_exchange:Raw contact lists are valid JSON
+    // @internal
     #[test]
     fn test_contacts_list_raw_is_json_only() {
         let alice = CliTestContext::new();
@@ -680,7 +679,7 @@ mod contacts_management {
     use super::*;
 
     /// Trace: contacts_management.feature - "List all contacts"
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_contacts_list_empty() {
         let ctx = CliTestContext::new();
@@ -699,7 +698,7 @@ mod contacts_management {
 
     /// The text listing is the Core-prepared surface rendered once:
     /// localized header, verification status, success exit.
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_contacts_list_text_is_the_prepared_surface() {
         let (alice, _bob) = super::contact_tags::exchanged_pair();
@@ -715,7 +714,7 @@ mod contacts_management {
 
     /// `--json` is the Core-prepared vauchi.contacts.v1 document, identical
     /// to `--raw`, with nothing else on stdout.
-    // @scenario: contact_exchange:Raw contact lists are valid JSON
+    // @internal
     #[test]
     fn test_contacts_list_json_is_the_core_document() {
         let (alice, _bob) = super::contact_tags::exchanged_pair();
@@ -749,7 +748,7 @@ mod contacts_management {
 
     /// `--archived` is Core's archived invocation: the same v1 document,
     /// holding only archived contacts.
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_contacts_list_archived_json_is_the_core_document() {
         let (alice, _bob) = super::contact_tags::exchanged_pair();
@@ -771,7 +770,7 @@ mod contacts_management {
         );
     }
 
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_contacts_list_archived_text_uses_the_archived_header() {
         let (alice, _bob) = super::contact_tags::exchanged_pair();
@@ -787,7 +786,7 @@ mod contacts_management {
 
     /// #387: with an app password configured, the archived listing is as
     /// gated as the active one.
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_contacts_list_archived_requires_the_app_password() {
         let ctx = CliTestContext::new();
@@ -843,7 +842,7 @@ mod visibility_labels {
     use super::*;
 
     /// Trace: visibility_labels.feature - "Create a new visibility label"
-    // @scenario: visibility_control:Create a new visibility label
+    // @scenario: visibility_labels:Create a new visibility label
     #[test]
     fn test_labels_create() {
         let ctx = CliTestContext::new();
@@ -858,7 +857,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "List labels"
-    // @scenario: visibility_control:List visibility labels
+    // @internal
     #[test]
     fn test_labels_list() {
         let ctx = CliTestContext::new();
@@ -873,7 +872,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Cannot create duplicate label names"
-    // @scenario: visibility_control:Cannot create duplicate label names
+    // @scenario: visibility_labels:Cannot create duplicate label names
     #[test]
     fn test_labels_create_duplicate_fails() {
         let ctx = CliTestContext::new();
@@ -890,7 +889,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Rename an existing label"
-    // @scenario: visibility_control:Rename an existing label
+    // @scenario: visibility_labels:Rename an existing label
     #[test]
     fn test_labels_rename() {
         let ctx = CliTestContext::new();
@@ -905,7 +904,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Delete a label"
-    // @scenario: visibility_control:Delete a label
+    // @scenario: visibility_labels:Delete a label
     #[test]
     fn test_labels_delete() {
         let ctx = CliTestContext::new();
@@ -923,7 +922,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Show label details"
-    // @scenario: visibility_control:Show label details
+    // @internal
     #[test]
     fn test_labels_show() {
         let ctx = CliTestContext::new();
@@ -936,7 +935,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[test]
     fn test_labels_show_reports_unset_presentation_overrides_as_dash() {
         let ctx = CliTestContext::new();
@@ -952,7 +951,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[test]
     fn test_labels_set_name_then_clear_is_reflected_by_show() {
         let ctx = CliTestContext::new();
@@ -969,7 +968,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[test]
     fn test_labels_set_name_rejects_blank_override() {
         let ctx = CliTestContext::new();
@@ -981,7 +980,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[test]
     fn test_labels_set_bio_then_clear_is_reflected_by_show() {
         let ctx = CliTestContext::new();
@@ -998,7 +997,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[test]
     fn test_labels_set_avatar_from_file_then_clear_is_reflected_by_show() {
         let ctx = CliTestContext::new();
@@ -1034,7 +1033,7 @@ mod visibility_labels {
     }
 
     /// Trace: visibility_labels.feature - "Per-group display name override"
-    // @scenario: visibility_control:Per-group display name override
+    // @scenario: visibility_labels:Per-group display name override
     #[rstest]
     #[case::missing("missing.png", None)]
     #[case::empty("empty.png", Some(&[][..]))]
@@ -1132,7 +1131,7 @@ mod visibility_labels {
     /// A per-contact hide sets an override; `clear-override` removes it so
     /// the field falls back to reporting as inherited (RG-10 harness need:
     /// `remove_contact_visibility_override` must be reachable from the CLI).
-    // @scenario: visibility_control:Clear a per-contact visibility override
+    // @scenario: visibility_labels:Clear per-contact overrides
     #[test]
     fn test_contacts_clear_override_falls_back_to_inherited() {
         let (alice, bob) = exchanged_pair_with_field();
@@ -1179,7 +1178,7 @@ mod device_management {
     use super::*;
 
     /// Trace: device_management.feature - "List linked devices"
-    // @scenario: device_management:View linked devices
+    // @scenario: device_management:View list of linked devices
     #[test]
     fn test_device_list() {
         let ctx = CliTestContext::new();
@@ -1195,7 +1194,7 @@ mod device_management {
 
     /// #469: linking hands the new device the identity, so `device link`
     /// needs the app PIN like any protected command.
-    // @scenario: duress_pin:Enable duress mode
+    // @scenario: duress_mode:Duress PIN requires an app password
     #[test]
     fn test_device_link_requires_the_app_password() {
         let ctx = CliTestContext::new();
@@ -1221,7 +1220,7 @@ mod device_management {
 
     /// #469: with the duress PIN, linking fails like any failed link and no
     /// link data is printed or saved, so the identity never leaves.
-    // @scenario: duress_pin:Enable duress mode
+    // @scenario: duress_mode:Duress PIN requires an app password
     #[test]
     fn test_device_link_with_the_duress_pin_fails_like_any_failed_link() {
         let ctx = CliTestContext::new();
@@ -1361,7 +1360,7 @@ mod recovery {
     use super::*;
 
     /// Trace: Recovery settings
-    // @scenario: identity_management:Configure recovery settings
+    // @scenario: contact_recovery:Recovery threshold limits
     #[test]
     fn test_recovery_settings_show() {
         let ctx = CliTestContext::new();
@@ -1379,7 +1378,7 @@ mod recovery {
     }
 
     /// Trace: Recovery settings can be configured
-    // @scenario: identity_management:Configure recovery settings
+    // @scenario: contact_recovery:Recovery threshold limits
     #[test]
     fn test_recovery_settings_set() {
         let ctx = CliTestContext::new();
@@ -1402,7 +1401,7 @@ mod recovery {
     }
 
     /// Trace: Recovery status shows pending state
-    // @scenario: identity_management:View recovery status
+    // @internal
     #[test]
     fn test_recovery_status_no_claim() {
         let ctx = CliTestContext::new();
@@ -1429,7 +1428,7 @@ mod social {
     use super::*;
 
     /// Trace: contact_card_management.feature - "List available social networks"
-    // @scenario: contact_card_management:List available social networks
+    // @internal
     #[test]
     fn test_social_list() {
         let ctx = CliTestContext::new();
@@ -1444,7 +1443,7 @@ mod social {
     }
 
     /// Trace: contact_card_management.feature - "Generate profile URL"
-    // @scenario: contact_card_management:Generate social profile URL
+    // @scenario: contact_card_management:Generate profile URL from social field
     #[test]
     fn test_social_url() {
         let ctx = CliTestContext::new();
@@ -1454,7 +1453,7 @@ mod social {
     }
 
     /// Trace: contact_card_management.feature - Search social networks
-    // @scenario: contact_card_management:Search social networks
+    // @internal
     #[test]
     fn test_social_list_search() {
         let ctx = CliTestContext::new();
@@ -1478,7 +1477,7 @@ mod sync {
     use super::*;
 
     /// Trace: sync_updates.feature - Sync command runs (may fail without relay)
-    // @scenario: sync_updates:Client initiates sync with relay
+    // @scenario: sync_updates:Manual sync trigger
     /// M-3: Tightened assertion — must show sync-specific or relay-specific output.
     #[test]
     fn test_sync_command_executes() {
@@ -1783,7 +1782,7 @@ mod duress {
     use super::*;
 
     /// Trace: duress_mode.feature - "View duress status"
-    // @scenario: duress_pin:View duress PIN status
+    // @scenario: duress_mode:Duress mode is opt-in and disabled by default
     #[test]
     fn test_duress_status_default() {
         let ctx = CliTestContext::new();
@@ -1798,7 +1797,7 @@ mod duress {
     }
 
     /// Trace: aha_moments.feature - "Milestones already seen are not replayed"
-    // @scenario: aha_moments:Aha moment shows only once
+    // @internal
     #[test]
     fn test_legacy_aha_tracker_is_adopted_not_replayed() {
         let ctx = CliTestContext::new();
@@ -1823,7 +1822,7 @@ mod duress {
     }
 
     /// Trace: duress_mode.feature - "Enable duress password (requires app password)"
-    // @scenario: duress_pin:Enable duress mode
+    // @scenario: duress_mode:Duress PIN requires an app password
     #[test]
     fn test_duress_setup_enables_duress_headlessly() {
         let ctx = CliTestContext::new();
@@ -1883,7 +1882,7 @@ mod duress {
     }
 
     /// Trace: duress_mode.feature - "Disable when not enabled"
-    // @scenario: duress_pin:Disable duress mode when not enabled
+    // @scenario: duress_mode:Disable duress mode from settings
     #[test]
     fn test_duress_disable_when_not_enabled() {
         let ctx = CliTestContext::new();
@@ -1898,7 +1897,7 @@ mod duress {
     }
 
     /// Trace: duress_mode.feature - "Test auth without password"
-    // @scenario: duress_pin:Test duress authentication
+    // @scenario: duress_mode:Duress PIN requires an app password
     #[test]
     fn test_duress_test_without_password() {
         let ctx = CliTestContext::new();
@@ -1922,7 +1921,7 @@ mod emergency {
     use super::*;
 
     /// Trace: emergency_broadcast.feature - "View emergency status"
-    // @scenario: emergency_broadcast:View emergency broadcast status
+    // @scenario: emergency_broadcast:Emergency broadcast is opt-in
     #[test]
     fn test_emergency_status_default() {
         let ctx = CliTestContext::new();
@@ -1975,7 +1974,7 @@ mod emergency {
     }
 
     /// Trace: emergency_broadcast.feature - "Send emergency broadcast"
-    // @scenario: emergency_broadcast:Send emergency broadcast
+    // @internal
     #[test]
     fn test_emergency_send_defers_without_a_cohort_carrier() {
         let ctx = CliTestContext::new();
@@ -1999,7 +1998,7 @@ mod emergency {
     }
 
     /// Trace: emergency_broadcast.feature - "View received alerts"
-    // @scenario: duress_mode:Duress unlock sends silent alert to trusted contacts
+    // @internal
     #[test]
     fn test_alerts_empty_when_none_received() {
         let ctx = CliTestContext::new();
@@ -2014,7 +2013,7 @@ mod emergency {
     }
 
     /// Trace: emergency_broadcast.feature - "Disable when not configured"
-    // @scenario: emergency_broadcast:Disable emergency broadcast
+    // @internal
     #[test]
     fn test_emergency_disable_when_not_configured() {
         let ctx = CliTestContext::new();
@@ -3084,7 +3083,7 @@ mod ignore_unignore {
         assert!(stderr.contains("not found"), "got: {stderr}");
     }
 
-    // @scenario: contacts_management:View all contacts
+    // @scenario: contacts_management:View contacts list
     #[test]
     fn test_raw_contact_reports_archived_and_blocked_state() {
         let (alice, _bob) = super::contact_tags::exchanged_pair();

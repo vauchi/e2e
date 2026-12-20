@@ -34,7 +34,7 @@ const GATED: &[&[&str]] = &[
     &["exchange", "start"],
 ];
 
-// @scenario: duress_pin:Enable duress mode
+// @scenario: duress_mode:Duress PIN requires an app password
 #[test]
 fn test_every_data_command_refuses_without_the_app_password() {
     let cli = Cli::new();
@@ -52,7 +52,7 @@ fn test_every_data_command_refuses_without_the_app_password() {
     }
 }
 
-// @scenario: duress_pin:Enable duress mode
+// @scenario: duress_mode:Duress PIN requires an app password
 #[test]
 fn test_every_data_command_runs_with_the_app_password() {
     let cli = Cli::new();
@@ -70,7 +70,7 @@ fn test_every_data_command_runs_with_the_app_password() {
 }
 
 /// Changing the app password needs the current one.
-// @scenario: duress_pin:Enable duress mode
+// @scenario: duress_mode:Duress PIN requires an app password
 #[test]
 fn test_duress_setup_cannot_replace_the_password_without_it() {
     let cli = Cli::new();

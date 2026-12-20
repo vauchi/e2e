@@ -121,7 +121,7 @@ mod tests {
         );
     }
 
-    // @scenario: release_privacy_multidevice_certification.feature:Every active device can exchange and update
+    // @scenario: release_privacy_multidevice_certification:Complete owner-private state converges across linked devices
     #[test]
     fn cli_link_persistence_queues_expanded_registry_for_earlier_device() {
         let mut vauchi = Vauchi::in_memory().unwrap();

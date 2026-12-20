@@ -77,7 +77,6 @@ fn stderr(out: &Output) -> String {
     String::from_utf8_lossy(&out.stderr).to_string()
 }
 
-// @scenario: contact_exchange :: a CLI user shares a link for a remote exchange
 // @internal
 #[test]
 fn exchange_link_prints_this_devices_share_link() {
@@ -102,7 +101,6 @@ fn an_unanswered_link_exchange_fails_after_its_wait() {
     assert!(stderr(&out).contains("not completed"), "{}", stderr(&out));
 }
 
-// @scenario: contact_exchange :: a CLI user accepts a link from another user
 // @internal
 #[test]
 fn exchange_link_accepts_another_users_link() {

@@ -40,7 +40,7 @@ fn ok(output: std::process::Output) {
     );
 }
 
-// @scenario: backup_recovery :: Create encrypted backup
+// @scenario: identity_management:Create encrypted identity backup
 #[test]
 fn test_backups_are_owner_only() {
     let cli = Cli::new();
@@ -74,7 +74,7 @@ fn test_personal_data_exports_are_owner_only() {
     assert_owner_only(&encrypted);
 }
 
-// @scenario: contact_actions :: Export contact as vCard
+// @scenario: contacts_management:Export contact to vCard
 #[test]
 fn test_vcard_export_is_owner_only() {
     let alice = Cli::new();

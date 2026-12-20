@@ -74,7 +74,6 @@ fn the_raw_card_names_each_entry_by_id() {
     assert_ne!(entries[0].0, entries[1].0);
 }
 
-// @scenario: contact_card_management :: an ambiguous label is refused with the entries' ids
 // @internal
 #[test]
 fn editing_a_label_two_entries_share_is_refused_with_their_ids() {
@@ -92,7 +91,6 @@ fn editing_a_label_two_entries_share_is_refused_with_their_ids() {
     assert_eq!(cli.entries(), before, "nothing changed");
 }
 
-// @scenario: contact_card_management :: an entry is edited by its id
 // @internal
 #[test]
 fn an_entry_id_edits_that_entry_only() {

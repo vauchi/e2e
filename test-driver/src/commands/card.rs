@@ -247,7 +247,7 @@ mod tests {
     }
 
     /// Trace: contact_card_management.feature - "Edit an existing field value"
-    // @scenario: contact_card_management:Edit an existing field preserves its identity
+    // @scenario: contact_card_management:Edit an existing field value
     #[test]
     fn test_edit_preserves_existing_field_identity() {
         let data_dir = tempfile::TempDir::new().unwrap();
