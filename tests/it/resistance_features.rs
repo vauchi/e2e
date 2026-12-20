@@ -9,7 +9,7 @@
 //!
 //! Feature: resistance_features.feature @duress @emergency @hidden @panic
 
-use vauchi_core::{AuthMode, Contact, ContactCard, SymmetricKey, Vauchi};
+use vauchi_core::{AuthMode, Contact, ContactCard, SymmetricKey, Vauchi, VauchiError};
 
 // Helper to create a test contact with a unique PK
 fn make_contact(pk_byte: u8, name: &str) -> Contact {
@@ -349,7 +349,7 @@ fn test_emergency_broadcast_max_contacts() {
 
 /// @scenario: Send emergency broadcast queues for delivery
 #[test]
-fn test_send_emergency_broadcast_queues_for_delivery() {
+fn test_send_emergency_broadcast_defers_without_cohort_carrier() {
     let mut vauchi = Vauchi::in_memory().unwrap();
     vauchi.create_identity("Alice").unwrap();
 
@@ -368,14 +368,11 @@ fn test_send_emergency_broadcast_queues_for_delivery() {
         )
         .unwrap();
 
-    let result = vauchi.send_emergency_broadcast().unwrap();
+    let result = vauchi.send_emergency_broadcast();
 
-    // Session-less is no longer a skip: the alert rides a genesis envelope
-    // rooted in the exchanged shared_key.
-    assert_eq!(result.total, 1);
-    assert_eq!(
-        result.sent, 1,
-        "a session-less trusted contact must receive a genesis-sealed alert"
+    assert!(
+        matches!(result, Err(VauchiError::SendDeferred)),
+        "the retired mailbox carrier must defer instead of reporting delivery: {result:?}"
     );
 }
 
@@ -406,14 +403,12 @@ fn test_emergency_broadcast_honors_blocked_status() {
     // Block Charlie after configuration
     vauchi.block_contact(&charlie_id).unwrap();
 
-    let result = vauchi.send_emergency_broadcast().unwrap();
+    let result = vauchi.send_emergency_broadcast();
 
-    // Blocking takes Charlie off the trusted list (ADR-056, private#889).
-    assert_eq!(
-        result.total, 1,
-        "a blocked contact leaves the emergency list"
+    assert!(
+        matches!(result, Err(VauchiError::SendDeferred)),
+        "the retired mailbox carrier must defer instead of reporting delivery: {result:?}"
     );
-    assert_eq!(result.sent, 1, "the alert still reaches Bob");
 }
 
 // Comprehensive: Duress with Hidden and Decoy Contacts
