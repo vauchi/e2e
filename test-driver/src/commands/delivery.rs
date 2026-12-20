@@ -307,6 +307,7 @@ mod tests {
         assert_eq!(format_delivery_status(&status), "queued");
     }
 
+    // @internal
     #[test]
     fn test_format_delivery_status_failed_includes_reason() {
         let status = vauchi_core::storage::DeliveryStatus::Failed {
@@ -316,6 +317,7 @@ mod tests {
         assert_eq!(formatted, "failed: connection_timeout");
     }
 
+    // @internal
     #[test]
     fn test_format_delivery_status_delivered() {
         let status = vauchi_core::storage::DeliveryStatus::Delivered;

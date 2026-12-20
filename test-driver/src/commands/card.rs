@@ -279,6 +279,7 @@ mod tests {
         assert_eq!(field.value(), "+12025550101");
     }
 
+    // @internal
     #[test]
     fn test_parse_field_type_email_aliases() {
         assert_eq!(parse_field_type("email").unwrap().0, FieldType::Email);
@@ -286,6 +287,7 @@ mod tests {
         assert_eq!(parse_field_type("EMAIL").unwrap().0, FieldType::Email);
     }
 
+    // @internal
     #[test]
     fn test_parse_field_type_phone_aliases() {
         assert_eq!(parse_field_type("phone").unwrap().0, FieldType::Phone);
@@ -293,6 +295,7 @@ mod tests {
         assert_eq!(parse_field_type("telephone").unwrap().0, FieldType::Phone);
     }
 
+    // @internal
     #[test]
     fn test_parse_field_type_unknown_returns_error() {
         assert!(parse_field_type("unknown").is_err());
@@ -336,6 +339,7 @@ mod tests {
 
     proptest! {
         /// Case-insensitive: any mixed-case variant of a valid alias is accepted.
+        // @internal
         #[test]
         fn prop_parse_field_type_case_insensitive(
             idx in 0usize..25,
@@ -360,6 +364,7 @@ mod tests {
         }
 
         /// Arbitrary non-alias strings always produce an error.
+        // @internal
         #[test]
         fn prop_parse_field_type_rejects_unknown(s in "\\PC{0,100}") {
             let known: Vec<&str> = vec![
@@ -376,6 +381,7 @@ mod tests {
         }
 
         /// Adversarial inputs (CC-14): never panics.
+        // @internal
         #[test]
         fn prop_parse_field_type_never_panics(
             s in prop::string::string_regex("(.|\n){0,200}").unwrap()

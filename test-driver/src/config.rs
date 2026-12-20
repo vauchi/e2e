@@ -376,6 +376,7 @@ mod tests {
         assert_eq!(error, "Invalid storage key length");
     }
 
+    // @internal
     #[test]
     fn test_storage_key_creates_key_on_first_call() {
         let temp_dir = tempdir().unwrap();
@@ -399,6 +400,7 @@ mod tests {
     // which is shared across all tests and may not support the same persistence
     // semantics in test environments. These tests verify FileKeyStorage persistence.
     #[cfg(not(feature = "secure-storage"))]
+    // @internal
     #[test]
     fn test_storage_key_persists_across_calls() {
         let temp_dir = tempdir().unwrap();
@@ -461,6 +463,7 @@ mod tests {
     // === Backup Password Tests ===
     // Trace: codebase-review-tracker item #27
 
+    // @internal
     #[test]
     fn test_backup_password_is_not_hardcoded() {
         let temp_dir = tempdir().unwrap();
@@ -480,6 +483,7 @@ mod tests {
         assert_eq!(password.len(), 64); // 32 bytes hex-encoded
     }
 
+    // @internal
     #[test]
     fn test_backup_password_persists_across_calls() {
         let temp_dir = tempdir().unwrap();
@@ -499,6 +503,7 @@ mod tests {
         assert_eq!(pw1, pw2);
     }
 
+    // @internal
     #[test]
     fn test_backup_password_differs_per_install() {
         let temp1 = tempdir().unwrap();
@@ -567,6 +572,7 @@ mod tests {
     // The shared password every install used before per-installation
     // passwords; installs never migrated off it are no longer opened
     // (private#745, owner decision 2026-10-21).
+    // @internal
     #[test]
     fn an_identity_file_under_the_retired_shared_password_is_refused() {
         let temp_dir = tempdir().unwrap();
@@ -601,6 +607,7 @@ mod tests {
         );
     }
 
+    // @internal
     #[test]
     fn test_new_install_uses_generated_password() {
         let temp_dir = tempdir().unwrap();
@@ -623,6 +630,7 @@ mod tests {
     }
 
     #[cfg(not(feature = "secure-storage"))]
+    // @internal
     #[test]
     fn test_storage_key_persists_across_config_instances() {
         let temp_dir = tempdir().unwrap();

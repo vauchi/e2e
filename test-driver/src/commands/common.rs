@@ -415,6 +415,7 @@ mod tests {
         drop(wb);
     }
 
+    // @internal
     #[test]
     fn test_open_vauchi_uninitialized_returns_error() {
         let temp_dir = tempdir().unwrap();
@@ -441,6 +442,7 @@ mod tests {
         );
     }
 
+    // @internal
     #[test]
     fn test_open_vauchi_initialized_returns_vauchi_with_identity() {
         let temp_dir = tempdir().unwrap();
@@ -503,6 +505,7 @@ mod tests {
         );
     }
 
+    // @internal
     #[test]
     fn test_open_vauchi_uses_configured_storage_path() {
         let temp_dir = tempdir().unwrap();
@@ -537,6 +540,7 @@ mod tests {
 
     /// Feature: duress_pin.feature @unlock @implemented
     /// No password configured + no PIN → succeeds unauthenticated.
+    // @internal
     #[test]
     fn test_authenticated_no_password_no_pin_succeeds() {
         let (_dir, config) = setup_initialized_config();
@@ -547,6 +551,7 @@ mod tests {
 
     /// Feature: duress_pin.feature @unlock @implemented
     /// Password configured + no PIN → error requiring authentication.
+    // @internal
     #[test]
     fn test_authenticated_password_set_no_pin_errors() {
         let (_dir, config) = setup_initialized_config();
@@ -571,6 +576,7 @@ mod tests {
 
     /// Feature: duress_pin.feature @unlock @implemented
     /// Normal PIN shows real mode.
+    // @internal
     #[test]
     fn test_authenticated_normal_pin_returns_normal_mode() {
         let (_dir, config) = setup_initialized_config();
@@ -583,6 +589,7 @@ mod tests {
 
     /// Feature: duress_pin.feature @unlock @implemented
     /// Duress PIN shows duress mode.
+    // @internal
     #[test]
     fn test_authenticated_duress_pin_returns_duress_mode() {
         let (_dir, config) = setup_initialized_config();
@@ -595,6 +602,7 @@ mod tests {
 
     /// Feature: duress_pin.feature @unlock @implemented
     /// Invalid PIN returns error.
+    // @internal
     #[test]
     fn test_authenticated_invalid_pin_returns_error() {
         let (_dir, config) = setup_initialized_config();
@@ -613,6 +621,7 @@ mod tests {
     }
 
     /// auth_mode_label returns correct strings.
+    // @internal
     #[test]
     fn test_auth_mode_label_values() {
         assert_eq!(auth_mode_label(AuthMode::Normal), "normal");

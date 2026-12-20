@@ -589,24 +589,28 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    // @internal
     #[test]
     fn test_wrap_text_empty_input() {
         let result = wrap_text("", 40);
         assert!(result.is_empty());
     }
 
+    // @internal
     #[test]
     fn test_wrap_text_single_word_fits() {
         let result = wrap_text("hello", 40);
         assert_eq!(result, vec!["hello"]);
     }
 
+    // @internal
     #[test]
     fn test_wrap_text_wraps_at_boundary() {
         let result = wrap_text("hello world this is a test", 11);
         assert_eq!(result, vec!["hello world", "this is a", "test"]);
     }
 
+    // @internal
     #[test]
     fn test_wrap_text_preserves_empty_lines() {
         let result = wrap_text("hello\n\nworld", 40);
@@ -620,6 +624,7 @@ mod tests {
     proptest! {
         /// All non-empty output lines fit within max_width, except when a
         /// single word exceeds max_width (unavoidable overflow).
+        // @internal
         #[test]
         fn prop_wrap_text_lines_respect_width(
             text in "[a-z ]{0,200}",
@@ -640,6 +645,7 @@ mod tests {
         }
 
         /// All original words appear in the output in order.
+        // @internal
         #[test]
         fn prop_wrap_text_preserves_words(
             text in "[a-z]{1,10}( [a-z]{1,10}){0,20}",
@@ -654,6 +660,7 @@ mod tests {
         }
 
         /// Empty input always produces empty output.
+        // @internal
         #[test]
         fn prop_wrap_text_empty_produces_empty(max_width in 1usize..100) {
             let lines = wrap_text("", max_width);
@@ -661,6 +668,7 @@ mod tests {
         }
 
         /// Never panics on any input.
+        // @internal
         #[test]
         fn prop_wrap_text_never_panics(
             text in "(.|\n){0,200}",

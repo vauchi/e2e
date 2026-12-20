@@ -31,6 +31,7 @@ fn setup() -> Vauchi {
 // Contract: Identity creation
 // ============================================================
 
+// @internal
 #[test]
 fn contract_create_identity_succeeds_with_valid_name() {
     let wb = setup();
@@ -41,6 +42,7 @@ fn contract_create_identity_succeeds_with_valid_name() {
     );
 }
 
+// @internal
 #[test]
 fn contract_identity_has_display_name() {
     let wb = setup();
@@ -54,6 +56,7 @@ fn contract_identity_has_display_name() {
     );
 }
 
+// @internal
 #[test]
 fn contract_own_card_exists_after_identity_creation() {
     let wb = setup();
@@ -72,6 +75,7 @@ fn contract_own_card_exists_after_identity_creation() {
 // Contract: Contact listing
 // ============================================================
 
+// @internal
 #[test]
 fn contract_list_contacts_returns_vec() {
     let wb = setup();
@@ -81,6 +85,7 @@ fn contract_list_contacts_returns_vec() {
     assert!(contacts.is_empty());
 }
 
+// @internal
 #[test]
 fn contract_list_contacts_paginated_accepts_offset_limit() {
     let wb = setup();
@@ -94,6 +99,7 @@ fn contract_list_contacts_paginated_accepts_offset_limit() {
 // Contract: Contact shape
 // ============================================================
 
+// @internal
 #[test]
 fn contract_contact_has_required_accessors() {
     // allow(zero_assertions): Compile-time shape check — fails to compile if API changes
@@ -115,6 +121,7 @@ fn contract_contact_has_required_accessors() {
 // Contract: ContactCard shape and serialization
 // ============================================================
 
+// @internal
 #[test]
 fn contract_contact_card_has_required_accessors() {
     // allow(zero_assertions): Compile-time shape check — fails to compile if API changes
@@ -124,6 +131,7 @@ fn contract_contact_card_has_required_accessors() {
     let _fields: &[ContactField] = card.fields();
 }
 
+// @internal
 #[test]
 fn contract_contact_card_serde_roundtrip() {
     let card = ContactCard::new("Roundtrip");
@@ -138,6 +146,7 @@ fn contract_contact_card_serde_roundtrip() {
 // Contract: FieldType variants that CLI depends on
 // ============================================================
 
+// @internal
 #[test]
 fn contract_field_type_variants_exist() {
     // allow(zero_assertions): Compile-time shape check — fails to compile if variants removed
@@ -151,6 +160,7 @@ fn contract_field_type_variants_exist() {
     ];
 }
 
+// @internal
 #[test]
 fn contract_contact_field_new_returns_field() {
     let field = ContactField::new(FieldType::Email, "Work", "test@example.com", 0);
@@ -163,6 +173,7 @@ fn contract_contact_field_new_returns_field() {
 // Contract: Card field management
 // ============================================================
 
+// @internal
 #[test]
 fn contract_add_field_to_own_card() {
     let wb = setup();
@@ -179,6 +190,7 @@ fn contract_add_field_to_own_card() {
 // Contract: Secondary actions API (SP-12a)
 // ============================================================
 
+// @internal
 #[test]
 fn contract_phone_field_secondary_actions_include_sms() {
     let field = ContactField::new(FieldType::Phone, "Mobile", "+1234567890", 0);
@@ -207,6 +219,7 @@ fn contract_phone_field_secondary_actions_include_sms() {
     );
 }
 
+// @internal
 #[test]
 fn contract_address_field_secondary_actions_include_directions() {
     let field = ContactField::new(FieldType::Address, "Home", "123 Main St, Zurich", 0);
@@ -226,6 +239,7 @@ fn contract_address_field_secondary_actions_include_directions() {
     );
 }
 
+// @internal
 #[test]
 fn contract_directions_uri_exists_for_address() {
     let field = ContactField::new(FieldType::Address, "Office", "Bahnhofstrasse 1, Zurich", 0);
@@ -245,6 +259,7 @@ fn contract_directions_uri_exists_for_address() {
     );
 }
 
+// @internal
 #[test]
 fn contract_get_directions_variant_exists() {
     // allow(zero_assertions): Compile-time shape check — fails to compile if variant removed
@@ -255,6 +270,7 @@ fn contract_get_directions_variant_exists() {
 // Contract: Consent API that CLI exposes
 // ============================================================
 
+// @internal
 #[test]
 fn contract_consent_api_shape() {
     use vauchi_core::api::ConsentType;
@@ -272,6 +288,7 @@ fn contract_consent_api_shape() {
 // Contract: Contact Merge API (SP-12a)
 // ============================================================
 
+// @internal
 #[test]
 fn contract_find_duplicates_returns_pairs() {
     use vauchi_core::contact::merge::{DuplicatePair, find_duplicates};
@@ -313,6 +330,7 @@ fn contract_find_duplicates_returns_pairs() {
     );
 }
 
+// @internal
 #[test]
 fn contract_merge_contacts_preserves_primary_name() {
     use vauchi_core::{Vauchi, crypto::SymmetricKey};
@@ -350,6 +368,7 @@ fn contract_merge_contacts_preserves_primary_name() {
     );
 }
 
+// @internal
 #[test]
 fn contract_merge_contacts_adds_unique_fields() {
     use vauchi_core::{Vauchi, crypto::SymmetricKey};
@@ -407,6 +426,7 @@ fn contract_merge_contacts_adds_unique_fields() {
     );
 }
 
+// @internal
 #[test]
 fn contract_filter_dismissed_excludes_dismissed_pairs() {
     use vauchi_core::contact::merge::{DuplicatePair, filter_dismissed, normalize_pair_key};
@@ -440,6 +460,7 @@ fn contract_filter_dismissed_excludes_dismissed_pairs() {
     );
 }
 
+// @internal
 #[test]
 fn contract_normalize_pair_key_is_commutative() {
     use vauchi_core::contact::merge::normalize_pair_key;
@@ -456,6 +477,7 @@ fn contract_normalize_pair_key_is_commutative() {
 // Contract: Contact Limit API (SP-12a)
 // ============================================================
 
+// @internal
 #[test]
 fn contract_storage_get_contact_limit_has_default() {
     let wb = setup();
@@ -467,6 +489,7 @@ fn contract_storage_get_contact_limit_has_default() {
     assert_eq!(limit, 10_000, "default contact limit must be 10,000");
 }
 
+// @internal
 #[test]
 fn contract_storage_set_and_get_contact_limit() {
     let wb = setup();
@@ -486,6 +509,7 @@ fn contract_storage_set_and_get_contact_limit() {
 // Contract: Dismissed Duplicates API (SP-12a)
 // ============================================================
 
+// @internal
 #[test]
 fn contract_storage_dismiss_and_load_duplicates() {
     let wb = setup();
@@ -518,6 +542,7 @@ fn contract_storage_dismiss_and_load_duplicates() {
     );
 }
 
+// @internal
 #[test]
 fn contract_storage_dismiss_is_order_independent() {
     let wb = setup();
@@ -534,6 +559,7 @@ fn contract_storage_dismiss_is_order_independent() {
     );
 }
 
+// @internal
 #[test]
 fn contract_storage_undismiss_duplicate() {
     let wb = setup();
@@ -567,6 +593,7 @@ fn contract_storage_undismiss_duplicate() {
 // Contract: Vauchi storage() accessor (SP-12a)
 // ============================================================
 
+// @internal
 #[test]
 fn contract_vauchi_storage_accessor_exists() {
     // allow(zero_assertions): Compile-time shape check — fails to compile if accessor removed

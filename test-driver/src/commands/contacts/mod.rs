@@ -192,31 +192,37 @@ mod tests {
     use super::*;
     use proptest::prelude::*;
 
+    // @internal
     #[test]
     fn test_truncate_value_ascii_within_limit() {
         assert_eq!(truncate_value("hello", 10), "hello");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_ascii_exact_limit() {
         assert_eq!(truncate_value("hello", 5), "hello");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_ascii_over_limit() {
         assert_eq!(truncate_value("hello world", 5), "hello");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_empty() {
         assert_eq!(truncate_value("", 5), "");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_zero_max() {
         assert_eq!(truncate_value("hello", 0), "");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_multibyte_emoji() {
         let emoji = "👋hello";
@@ -224,12 +230,14 @@ mod tests {
         assert_eq!(result, "👋");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_cjk() {
         let cjk = "你好世界";
         assert_eq!(truncate_value(cjk, 2), "你好");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_mixed_ascii_emoji() {
         let mixed = "hi 👋 there";
@@ -237,6 +245,7 @@ mod tests {
         assert_eq!(result, "hi 👋");
     }
 
+    // @internal
     #[test]
     fn test_truncate_value_combining_chars() {
         let combining = "e\u{0301}llo";
@@ -246,6 +255,7 @@ mod tests {
 
     // CC-04: Property-based tests for adversarial Unicode
     proptest! {
+        // @internal
         #[test]
         fn prop_truncate_never_panics(
             s in "\\PC{0,200}",
@@ -255,6 +265,7 @@ mod tests {
             let _ = truncate_value(&s, max);
         }
 
+        // @internal
         #[test]
         fn prop_truncate_respects_max_chars(
             s in "\\PC{0,200}",
@@ -268,6 +279,7 @@ mod tests {
             );
         }
 
+        // @internal
         #[test]
         fn prop_truncate_valid_utf8(
             s in "\\PC{0,200}",
@@ -277,6 +289,7 @@ mod tests {
             prop_assert!(result.is_char_boundary(result.len()));
         }
 
+        // @internal
         #[test]
         fn prop_truncate_is_prefix(
             s in "\\PC{0,200}",
@@ -286,6 +299,7 @@ mod tests {
             prop_assert!(s.starts_with(result));
         }
 
+        // @internal
         #[test]
         fn prop_truncate_noop_when_short(
             s in "\\PC{0,50}",

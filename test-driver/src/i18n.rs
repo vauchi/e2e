@@ -72,18 +72,21 @@ impl I18n {
 mod tests {
     use super::*;
 
+    // @internal
     #[test]
     fn test_default_locale() {
         let i18n = I18n::default();
         assert_eq!(i18n.locale(), Locale::English);
     }
 
+    // @internal
     #[test]
     fn test_from_code() {
         let i18n = I18n::from_code("de");
         assert_eq!(i18n.locale(), Locale::German);
     }
 
+    // @internal
     #[test]
     fn test_translation() {
         let i18n = I18n::default();
@@ -91,6 +94,7 @@ mod tests {
         assert!(welcome.contains("Vauchi"));
     }
 
+    // @internal
     #[test]
     fn test_cli_translation_keys() {
         let i18n = I18n::default();

@@ -1283,11 +1283,11 @@ mod device_management {
     }
 
     /// Trace: device_management.feature - "Lost device revocation"
-    // @scenario: device_management:Lost device revocation
     /// Scripted revocation (E2E harness, release-gate device-lifecycle
     /// matrix) needs a non-interactive confirmation like the other
     /// destructive device commands (`complete --yes`, `decommission
     /// --yes`); without it `device revoke` fails with "not a terminal".
+    // @scenario: device_management:Lost device revocation
     #[test]
     fn test_device_revoke_yes_skips_confirmation() {
         /// Extract the base64 payload line from QR-ish command output
@@ -1512,6 +1512,7 @@ mod completions {
     use super::*;
 
     /// Test completions generation works
+    // @internal
     #[test]
     fn test_completions_bash() {
         let ctx = CliTestContext::new();
@@ -1520,6 +1521,7 @@ mod completions {
     }
 
     /// Test completions for different shells
+    // @internal
     #[test]
     fn test_completions_zsh() {
         let ctx = CliTestContext::new();
@@ -1538,6 +1540,7 @@ mod contact_recovery_trust {
 
     /// Trace: contact_recovery.feature line 57 - "Mark contact as trusted for recovery"
     /// Tests that the trust command requires initialization.
+    // @internal
     #[test]
     fn test_trust_requires_init() {
         let ctx = CliTestContext::new();
@@ -1547,6 +1550,7 @@ mod contact_recovery_trust {
 
     /// Trace: contact_recovery.feature line 64 - "Remove recovery trust"
     /// Tests that the untrust command requires initialization.
+    // @internal
     #[test]
     fn test_untrust_requires_init() {
         let ctx = CliTestContext::new();
@@ -1556,6 +1560,7 @@ mod contact_recovery_trust {
 
     /// Trace: contact_recovery.feature line 57 - "Mark contact as trusted"
     /// Tests that trust reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_trust_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -1567,6 +1572,7 @@ mod contact_recovery_trust {
 
     /// Trace: contact_recovery.feature line 64 - "Remove recovery trust"
     /// Tests that untrust reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_untrust_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -1578,6 +1584,7 @@ mod contact_recovery_trust {
 
     /// Trace: contact_recovery.feature line 119 - "Warning when trusted contacts below threshold"
     /// Tests that recovery settings show displays trusted count.
+    // @internal
     #[test]
     fn test_recovery_settings_shows_trusted_count() {
         let ctx = CliTestContext::new();
@@ -1589,6 +1596,7 @@ mod contact_recovery_trust {
     }
 
     /// Tests that the help includes the trust/untrust subcommands.
+    // @internal
     #[test]
     fn test_trust_untrust_in_help() {
         let ctx = CliTestContext::new();
@@ -1607,6 +1615,7 @@ mod gdpr {
     use super::*;
 
     /// Trace: privacy_compliance.feature - "View consent status"
+    // @internal
     #[test]
     fn test_gdpr_consent_status() {
         let ctx = CliTestContext::new();
@@ -1623,6 +1632,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "Grant consent for data processing"
+    // @internal
     #[test]
     fn test_gdpr_grant_and_revoke_consent() {
         let ctx = CliTestContext::new();
@@ -1644,6 +1654,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "View deletion status"
+    // @internal
     #[test]
     fn test_gdpr_deletion_status() {
         let ctx = CliTestContext::new();
@@ -1658,6 +1669,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "Export personal data"
+    // @internal
     #[test]
     fn test_gdpr_export_data() {
         let ctx = CliTestContext::new();
@@ -1679,6 +1691,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "Export encrypted personal data"
+    // @internal
     #[test]
     fn test_gdpr_export_encrypted() {
         let ctx = CliTestContext::new();
@@ -1707,6 +1720,7 @@ mod gdpr {
 
     /// Trace: privacy_compliance.feature - "Export personal data without encryption"
     /// SP-9: Verify that exporting without --password prints a security warning.
+    // @internal
     #[test]
     fn test_export_data_without_password_prints_warning() {
         let ctx = CliTestContext::new();
@@ -1723,6 +1737,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "Invalid consent type"
+    // @internal
     #[test]
     fn test_gdpr_grant_invalid_consent_type() {
         let ctx = CliTestContext::new();
@@ -1737,6 +1752,7 @@ mod gdpr {
     }
 
     /// Trace: privacy_compliance.feature - "Cancel deletion without scheduling"
+    // @internal
     #[test]
     fn test_gdpr_cancel_deletion_not_scheduled() {
         let ctx = CliTestContext::new();
@@ -2037,60 +2053,70 @@ mod not_initialized_guard {
         );
     }
 
+    // @internal
     #[test]
     fn test_card_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["card", "show"]);
     }
 
+    // @internal
     #[test]
     fn test_contacts_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["contacts", "list"]);
     }
 
+    // @internal
     #[test]
     fn test_exchange_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["exchange", "start"]);
     }
 
+    // @internal
     #[test]
     fn test_device_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["device", "list"]);
     }
 
+    // @internal
     #[test]
     fn test_labels_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["labels", "list"]);
     }
 
+    // @internal
     #[test]
     fn test_sync_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["sync"]);
     }
 
+    // @internal
     #[test]
     fn test_gdpr_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["gdpr", "consent-status"]);
     }
 
+    // @internal
     #[test]
     fn test_duress_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["duress", "status"]);
     }
 
+    // @internal
     #[test]
     fn test_emergency_requires_init() {
         let ctx = CliTestContext::new();
         assert_not_initialized(&ctx, &["emergency", "status"]);
     }
 
+    // @internal
     #[test]
     fn test_recovery_requires_init() {
         let ctx = CliTestContext::new();
@@ -2107,6 +2133,7 @@ mod recovery_additional {
     use super::*;
 
     /// Trace: contact_recovery.feature - "Show recovery proof when none exists"
+    // @internal
     #[test]
     fn test_recovery_proof_no_proof() {
         let ctx = CliTestContext::new();
@@ -2124,6 +2151,7 @@ mod recovery_additional {
     }
 
     /// Trace: contact_recovery.feature - "Claim with invalid hex"
+    // @internal
     #[test]
     fn test_recovery_claim_invalid_hex() {
         let ctx = CliTestContext::new();
@@ -2142,6 +2170,7 @@ mod recovery_additional {
     }
 
     /// Trace: contact_recovery.feature - "Add invalid voucher data"
+    // @internal
     #[test]
     fn test_recovery_add_voucher_invalid() {
         let ctx = CliTestContext::new();
@@ -2169,6 +2198,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "Block a contact"
     /// Tests that the block command requires initialization.
+    // @internal
     #[test]
     fn test_block_contact_requires_init() {
         let ctx = CliTestContext::new();
@@ -2182,6 +2212,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "Block a contact"
     /// Tests that block reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_block_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2197,6 +2228,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "Unblock a contact"
     /// Tests that the unblock command requires initialization.
+    // @internal
     #[test]
     fn test_unblock_contact_requires_init() {
         let ctx = CliTestContext::new();
@@ -2210,6 +2242,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "Unblock a contact"
     /// Tests that unblock reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_unblock_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2225,6 +2258,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "View blocked contacts"
     /// Tests that list-blocked requires initialization.
+    // @internal
     #[test]
     fn test_list_blocked_requires_init() {
         let ctx = CliTestContext::new();
@@ -2238,6 +2272,7 @@ mod block_unblock {
 
     /// Trace: contacts_management.feature - "View blocked contacts"
     /// Tests that list-blocked shows empty message when no contacts are blocked.
+    // @internal
     #[test]
     fn test_list_blocked_shows_empty_when_none_blocked() {
         let ctx = CliTestContext::new();
@@ -2252,6 +2287,7 @@ mod block_unblock {
     }
 
     /// Tests that the help includes block/unblock/list-blocked subcommands.
+    // @internal
     #[test]
     fn test_block_unblock_in_help() {
         let ctx = CliTestContext::new();
@@ -2284,6 +2320,7 @@ mod favorite_unfavorite {
 
     /// Trace: contacts_management.feature - "Favorite a contact"
     /// Tests that the favorite command requires initialization.
+    // @internal
     #[test]
     fn test_favorite_contact_requires_init() {
         let ctx = CliTestContext::new();
@@ -2297,6 +2334,7 @@ mod favorite_unfavorite {
 
     /// Trace: contacts_management.feature - "Favorite a contact"
     /// Tests that favorite reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_favorite_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2312,6 +2350,7 @@ mod favorite_unfavorite {
 
     /// Trace: contacts_management.feature - "Unfavorite a contact"
     /// Tests that the unfavorite command requires initialization.
+    // @internal
     #[test]
     fn test_unfavorite_contact_requires_init() {
         let ctx = CliTestContext::new();
@@ -2325,6 +2364,7 @@ mod favorite_unfavorite {
 
     /// Trace: contacts_management.feature - "Unfavorite a contact"
     /// Tests that unfavorite reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_unfavorite_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2339,6 +2379,7 @@ mod favorite_unfavorite {
     }
 
     /// Tests that the help includes favorite/unfavorite subcommands.
+    // @internal
     #[test]
     fn test_favorite_unfavorite_in_help() {
         let ctx = CliTestContext::new();
@@ -2370,6 +2411,7 @@ mod export_vcard {
 
     /// Trace: contacts_management.feature - "Export contact to vCard"
     /// Tests that the export command requires initialization.
+    // @internal
     #[test]
     fn test_export_contact_requires_init() {
         let ctx = CliTestContext::new();
@@ -2389,6 +2431,7 @@ mod export_vcard {
 
     /// Trace: contacts_management.feature - "Export contact to vCard"
     /// Tests that export reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_export_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2409,6 +2452,7 @@ mod export_vcard {
     }
 
     /// Tests that the help includes export subcommand.
+    // @internal
     #[test]
     fn test_export_in_help() {
         let ctx = CliTestContext::new();
@@ -2431,6 +2475,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Add personal note to contact"
     /// Tests that add-note requires initialization.
+    // @internal
     #[test]
     fn test_add_note_requires_init() {
         let ctx = CliTestContext::new();
@@ -2444,6 +2489,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Add personal note to contact"
     /// Tests that add-note reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_add_note_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2459,6 +2505,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Show personal note for contact"
     /// Tests that show-note requires initialization.
+    // @internal
     #[test]
     fn test_show_note_requires_init() {
         let ctx = CliTestContext::new();
@@ -2472,6 +2519,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Show personal note for contact"
     /// Tests that show-note reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_show_note_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2487,6 +2535,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Edit contact note"
     /// Tests that edit-note requires initialization.
+    // @internal
     #[test]
     fn test_edit_note_requires_init() {
         let ctx = CliTestContext::new();
@@ -2500,6 +2549,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Edit contact note"
     /// Tests that edit-note reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_edit_note_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2515,6 +2565,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Delete contact note"
     /// Tests that delete-note requires initialization.
+    // @internal
     #[test]
     fn test_delete_note_requires_init() {
         let ctx = CliTestContext::new();
@@ -2528,6 +2579,7 @@ mod personal_notes {
 
     /// Trace: contacts_management.feature - "Delete contact note"
     /// Tests that delete-note reports contact not found for unknown ID.
+    // @internal
     #[test]
     fn test_delete_note_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2542,6 +2594,7 @@ mod personal_notes {
     }
 
     /// Tests that the help includes personal note subcommands.
+    // @internal
     #[test]
     fn test_personal_notes_in_help() {
         let ctx = CliTestContext::new();
@@ -2578,6 +2631,7 @@ mod contact_merge_duplicates_limit {
     use super::*;
 
     /// Tests that the merge command requires initialization.
+    // @internal
     #[test]
     fn test_merge_requires_init() {
         let ctx = CliTestContext::new();
@@ -2590,6 +2644,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that merge reports contact not found for unknown contacts.
+    // @internal
     #[test]
     fn test_merge_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2604,6 +2659,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that the duplicates command requires initialization.
+    // @internal
     #[test]
     fn test_duplicates_requires_init() {
         let ctx = CliTestContext::new();
@@ -2616,6 +2672,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that duplicates with no contacts returns helpful message.
+    // @internal
     #[test]
     fn test_duplicates_no_contacts() {
         let ctx = CliTestContext::new();
@@ -2630,6 +2687,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that dismiss-duplicate requires initialization.
+    // @internal
     #[test]
     fn test_dismiss_duplicate_requires_init() {
         let ctx = CliTestContext::new();
@@ -2642,6 +2700,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that dismiss-duplicate reports contact not found.
+    // @internal
     #[test]
     fn test_dismiss_duplicate_contact_not_found() {
         let ctx = CliTestContext::new();
@@ -2661,6 +2720,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that undismiss-duplicate requires initialization.
+    // @internal
     #[test]
     fn test_undismiss_duplicate_requires_init() {
         let ctx = CliTestContext::new();
@@ -2673,6 +2733,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that the limit command requires initialization.
+    // @internal
     #[test]
     fn test_limit_requires_init() {
         let ctx = CliTestContext::new();
@@ -2685,6 +2746,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that limit shows current limit after initialization.
+    // @internal
     #[test]
     fn test_limit_show_default() {
         let ctx = CliTestContext::new();
@@ -2699,6 +2761,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that limit --set updates the limit.
+    // @internal
     #[test]
     fn test_limit_set_value() {
         let ctx = CliTestContext::new();
@@ -2713,6 +2776,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that limit --set 0 is rejected.
+    // @internal
     #[test]
     fn test_limit_set_zero_rejected() {
         let ctx = CliTestContext::new();
@@ -2727,6 +2791,7 @@ mod contact_merge_duplicates_limit {
     }
 
     /// Tests that help includes the new SP-12a subcommands.
+    // @internal
     #[test]
     fn test_sp12a_commands_in_help() {
         let ctx = CliTestContext::new();
