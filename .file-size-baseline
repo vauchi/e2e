@@ -12,3 +12,5 @@ src/yaml/executor.rs 1353
 # output-parsing helpers.
 src/device/cli.rs 926
 tests/it/multi_device_sync.rs exempt
+# Feature-grouped integration tests; structural exemption moved from cli-display.
+test-driver/tests/cli_integration_tests.rs exempt
