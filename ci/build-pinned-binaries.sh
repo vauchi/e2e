@@ -3,10 +3,10 @@
 #
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Builds the relay, the OHTTP anchor CLI, the OHTTP relay and the e2e CLI
-# at the commits ci/pins.env names (vauchi/private#1032, decision D5), or
-# at each repository's main with E2E_PIN_MODE=heads (the nightly heads
-# lane). A cached binary is reused only when its commit marker and its
+# Builds the relay and OHTTP relay at the commits ci/pins.env names, and
+# the current scripted CLI from e2e/test-driver (vauchi/private#1233).
+# External components use their mains with E2E_PIN_MODE=heads (the nightly
+# heads lane). A cached binary is reused only when its commit marker and its
 # build profile and Core tag match; the profiles select the e2e test clock and fault
 # routes these binaries are built with. With E2E_CORE_DIR, the relay and
 # the CLI are built against that Core checkout instead of their pinned
@@ -18,8 +18,8 @@
 #        E2E_CORE_DIR    a Core checkout to build the relay and CLI against
 #        E2E_DEVICE_BACKEND  core skips the CLI, which the Core device does
 #                        not run
-#        E2E_CLI_DIR     a CLI checkout to build the CLI from, with the Core
-#                        it pins, instead of CLI_SHA; never cached
+#        E2E_CLI_DIR     an alternate driver checkout to build, with the Core
+#                        it pins, instead of e2e/test-driver; never cached
 #        CI_JOB_TOKEN    clones from gitlab.com/vauchi in CI
 
 set -eu
@@ -49,8 +49,7 @@ case "$mode" in
         head_of() { git ls-remote --heads "$gitlab/$1.git" main | cut -f1; }
         RELAY_SHA=$(head_of relay)
         OHTTP_RELAY_SHA=$(head_of ohttp-relay)
-        CLI_SHA=$(head_of cli-display)
-        for sha in "$RELAY_SHA" "$OHTTP_RELAY_SHA" "$CLI_SHA"; do
+        for sha in "$RELAY_SHA" "$OHTTP_RELAY_SHA"; do
             [ -n "$sha" ] || { echo "FAIL: could not resolve a main head" >&2; exit 1; }
         done
         ;;
@@ -59,6 +58,8 @@ case "$mode" in
         exit 2
         ;;
 esac
+
+driver_sha=$(git -C "$here/.." rev-parse HEAD 2>/dev/null || echo e2e-test-driver)
 
 mkdir -p "$bin_dir"
 work=$(mktemp -d)
@@ -138,16 +139,15 @@ elif [ -n "${E2E_CLI_DIR:-}" ]; then
     cargo build --features e2e-test-clock --manifest-path "$E2E_CLI_DIR/Cargo.toml"
     cp "$E2E_CLI_DIR/target/debug/vauchi" "$bin_dir/"
     mark cli checkout "$CLI_BUILD_PROFILE"
-elif cached cli "$CLI_SHA" "$CLI_BUILD_PROFILE" vauchi &&
+elif cached cli "$driver_sha" "$CLI_BUILD_PROFILE" vauchi &&
     "$bin_dir/vauchi" --version > /dev/null 2>&1; then
-    echo "CLI cached at $CLI_SHA"
+    echo "CLI cached from e2e at $driver_sha"
 else
-    echo "Building the e2e CLI at $CLI_SHA..."
-    fetch_at cli-display "$CLI_SHA" "$work/cli"
-    use_core "$work/cli"
-    cargo build --features e2e-test-clock --manifest-path "$work/cli/Cargo.toml"
-    cp "$work/cli/target/debug/vauchi" "$bin_dir/"
-    mark cli "$CLI_SHA" "$CLI_BUILD_PROFILE"
+    echo "Building the current e2e CLI from test-driver..."
+    use_core "$here/../test-driver"
+    cargo build --features e2e-test-clock --manifest-path "$here/../test-driver/Cargo.toml"
+    cp "$here/../test-driver/target/debug/vauchi" "$bin_dir/"
+    mark cli "$driver_sha" "$CLI_BUILD_PROFILE"
 fi
 
 # The interop tests run the previous store release's CLI beside the
@@ -206,7 +206,7 @@ fi
     elif [ -n "${E2E_CLI_DIR:-}" ]; then
         echo "cli=$E2E_CLI_DIR"
     else
-        echo "cli=$CLI_SHA"
+        echo "cli=e2e@$driver_sha"
     fi
     if [ "${E2E_DEVICE_BACKEND:-cli}" = core ]; then
         echo "previous_cli=not built (Core device)"

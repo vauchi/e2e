@@ -25,7 +25,7 @@ class CohortFixture:
             cwd=cwd or self.src, text=True, capture_output=True, check=check,
         ).stdout.strip()
 
-    def __init__(self, entry, waiting=False, cli_only=False):
+    def __init__(self, entry, waiting=False, ohttp_only=False):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.src, self.remote, self.work = (self.root / p for p in ("src", "remote.git", "work"))
@@ -47,15 +47,15 @@ class CohortFixture:
             'source="git+https://gitlab.com/vauchi/relay.git?rev=' + OLD + '#' + OLD + '"\n'
         )
         (self.src / "ci/pins.env").write_text(
-            f"CORE_TAG=v0.106.1\nRELAY_SHA={OLD}\nCLI_SHA={OLD}\nOHTTP_RELAY_SHA={OLD}\nPREVIOUS_CLI_SHA=none\n"
+            f"CORE_TAG=v0.106.1\nRELAY_SHA={OLD}\nOHTTP_RELAY_SHA={OLD}\nPREVIOUS_CLI_SHA=none\n"
         )
         updater = "#!/bin/sh\nset -eu\n[ -z \"${PROJECT_ACCESS_TOKEN:-}\" ] || exit 91\n"
         if waiting:
             updater += "exit 2\n"
-        elif cli_only:
+        elif ohttp_only:
             updater += "python3 - <<'PY'\nfrom pathlib import Path\n"
-            updater += f"p=Path('ci/pins.env'); p.write_text(p.read_text().replace('CLI_SHA={OLD}', 'CLI_SHA={NEW}'))\n"
-            updater += "print('cli: moved old -> new')\nPY\n"
+            updater += f"p=Path('ci/pins.env'); p.write_text(p.read_text().replace('OHTTP_RELAY_SHA={OLD}', 'OHTTP_RELAY_SHA={NEW}'))\n"
+            updater += "print('ohttp-relay: moved old -> new')\nPY\n"
         else:
             updater += "python3 - <<'PY'\nfrom pathlib import Path\n"
             updater += f"for name in ('ci/pins.env', 'Cargo.toml'):\n p=Path(name); p.write_text(p.read_text().replace('{OLD}', '{NEW}'))\n"
@@ -84,7 +84,7 @@ class CohortFixture:
             "assert not (Path(os.environ['CARGO_HOME']) / 'credentials.toml').exists(), 'inherited Cargo credentials'\n"
             "assert 'BRANCH_CONTROLLED' not in Path('.cargo/config.toml').read_text()\n"
             f"Path({str(self.cargo_log)!r}).write_text('trusted Cargo update')\n"
-            + ("" if cli_only else f"p=Path('Cargo.lock'); tag=dict(line.split('=',1) for line in Path('ci/pins.env').read_text().splitlines() if '=' in line)['CORE_TAG']; p.write_text(p.read_text().replace('{OLD}', '{NEW}').replace('v0.106.1',tag).replace('version=\"0.106.1\"','version=\"'+tag[1:]+'\"'))\n")
+            + ("" if ohttp_only else f"p=Path('Cargo.lock'); tag=dict(line.split('=',1) for line in Path('ci/pins.env').read_text().splitlines() if '=' in line)['CORE_TAG']; p.write_text(p.read_text().replace('{OLD}', '{NEW}').replace('v0.106.1',tag).replace('version=\"0.106.1\"','version=\"'+tag[1:]+'\"'))\n")
         )
         cargo.chmod(0o755)
         self.env = os.environ.copy()
@@ -100,9 +100,9 @@ class CohortFixture:
         self.on_recheck = None
         self.pipeline_status = "running" if waiting else "success"
         self.pipeline_http_status = 200
-        self.heads = {"relay": OLD if cli_only else NEW, "cli-display": NEW if cli_only else OLD, "ohttp-relay": OLD}
+        self.heads = {"relay": OLD if ohttp_only else NEW, "ohttp-relay": NEW if ohttp_only else OLD}
         self.pipeline_authentication = []
-        self.component_tags = {"relay": "v0.106.1", "cli-display": "v0.106.1", "ohttp-relay": "v0.106.1"}
+        self.component_tags = {"relay": "v0.106.1", "ohttp-relay": "v0.106.1"}
         self.core_protected = True
         self.core_lock = 'version=4\n'
         self.core_lock_http_status = 200

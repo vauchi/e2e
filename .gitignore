@@ -1,5 +1,6 @@
 # Rust
 /target/
+/test-driver/target/
 
 # Local cargo config (path overrides for local dev, not for CI)
 .cargo/*

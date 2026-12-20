@@ -5,8 +5,8 @@
 #
 # The pins bot (vauchi/private#1032 decision D7, private#1034): moves each
 # component of the pinned set in ci/pins.env to the head of its main, but
-# only when that head's main pipeline passed and, for the relay and the
-# CLI, the head pins the set's Core tag. A head that is not there yet waits
+# only when that head's main pipeline passed and, for the relay, the head
+# pins the set's Core tag. A head that is not there yet waits
 # for a later run. RELAY_SHA also moves e2e's own vauchi-relay rev in
 # Cargo.toml; the job then updates the lockfile and opens the MR.
 #
@@ -51,14 +51,13 @@ set_pin() { # VAR sha
 }
 
 moved=0
-for entry in relay:RELAY_SHA:core cli:CLI_SHA:core ohttp-relay:OHTTP_RELAY_SHA:none; do
+for entry in relay:RELAY_SHA:core ohttp-relay:OHTTP_RELAY_SHA:none; do
     repo=${entry%%:*}
     rest=${entry#*:}
     var=${rest%%:*}
     pinned_core=${rest#*:}
     case "$var" in
         RELAY_SHA) current=$RELAY_SHA ;;
-        CLI_SHA) current=$CLI_SHA ;;
         *) current=$OHTTP_RELAY_SHA ;;
     esac
     head=$(git ls-remote "$base/$repo.git" refs/heads/main | cut -f1)

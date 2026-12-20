@@ -109,10 +109,10 @@ class CohortTests(unittest.TestCase):
         self.assertFalse(fixture.cargo_log.exists())
         self.assertEqual(fixture.posts, [])
 
-    def test_cli_ready_alone_waits_for_the_relay_core_bump(self):
-        fixture = self.fixture(cli_only=True)
+    def test_ohttp_ready_alone_waits_for_the_relay_core_bump(self):
+        fixture = self.fixture(ohttp_only=True)
         self.bump_core(fixture)
-        fixture.component_tags["cli-display"] = "v0.106.2"
+        fixture.component_tags["ohttp-relay"] = "v0.106.2"
         before = fixture.head()
         self.succeeds(fixture.run())
         self.assertEqual(fixture.head(), before)
@@ -122,8 +122,7 @@ class CohortTests(unittest.TestCase):
     def test_compatible_component_mains_complete_the_core_bump(self):
         fixture = self.fixture()
         self.bump_core(fixture)
-        fixture.heads["cli-display"] = NEW
-        fixture.component_tags.update({"relay": "v0.106.2", "cli-display": "v0.106.2"})
+        fixture.component_tags.update({"relay": "v0.106.2"})
         self.succeeds(fixture.run())
         self.assertIn("CORE_TAG=v0.106.2", fixture.read("ci/pins.env"))
         self.assertIn("tag=v0.106.2", fixture.read("Cargo.lock"))
@@ -139,8 +138,7 @@ class CohortTests(unittest.TestCase):
 
     def release_dependency(self, fixture):
         self.bump_core(fixture)
-        fixture.heads["cli-display"] = NEW
-        fixture.component_tags.update({"relay": "v0.106.2", "cli-display": "v0.106.2"})
+        fixture.component_tags.update({"relay": "v0.106.2"})
         package = ('[[package]]\nname="vauchi-contract"\nversion="0.101.0"\n'
                    'source="git+https://gitlab.com/vauchi/contract.git?tag=v0.101.0#' + "d" * 40 + '"\n')
         fixture.change({"Cargo.lock": fixture.read("Cargo.lock") + "\n" + package})
@@ -319,13 +317,13 @@ class CohortTests(unittest.TestCase):
         self.assertEqual(fixture.head(), before)
         self.assertEqual(fixture.posts, [])
 
-    def test_cli_only_move_guards_the_unchanged_manifest(self):
-        fixture = self.fixture(cli_only=True)
+    def test_ohttp_only_move_guards_the_unchanged_manifest(self):
+        fixture = self.fixture(ohttp_only=True)
         fixture.on_post = lambda: fixture.change({"Cargo.toml": fixture.read("Cargo.toml") + "\n# concurrent manifest edit\n"})
         result = fixture.run()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("concurrent manifest edit", fixture.read("Cargo.toml"))
-        self.assertIn(f"CLI_SHA={OLD}", fixture.read("ci/pins.env"))
+        self.assertIn(f"OHTTP_RELAY_SHA={OLD}", fixture.read("ci/pins.env"))
 
     def test_stale_file_rejects_the_entire_update(self):
         fixture = self.fixture()

@@ -8,14 +8,14 @@ here=$(cd "$(dirname "$0")/../.." && pwd)
 t=$(mktemp -d)
 trap 'rm -rf "$t"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
-mkdir -p "$t/ci" "$t/bin" "$t/cache"
+mkdir -p "$t/ci" "$t/bin" "$t/cache" "$t/test-driver"
+printf '%s\n' 'vauchi-core = { git = "https://gitlab.com/vauchi/core.git", tag = "v1.0.0", version = "=1.0.0" }' > "$t/test-driver/Cargo.toml"
 cp "$here/ci/build-pinned-binaries.sh" "$here/ci/check-core-pin.sh" "$here/ci/point-core-at.sh" \
     "$here/ci/check-previous-core-pin.sh" "$t/ci/"
 sha=1111111111111111111111111111111111111111
 cat > "$t/ci/pins.env" <<EOF
 CORE_TAG=v2.0.0
 RELAY_SHA=$sha
-CLI_SHA=$sha
 OHTTP_RELAY_SHA=$sha
 PREVIOUS_CLI_SHA=none
 EOF
@@ -30,6 +30,7 @@ done
 for component in relay cli ohttp; do
     echo "$sha" > "$t/cache/$component.sha"
 done
+echo e2e-test-driver > "$t/cache/cli.sha"
 echo e2e-test-clock-v1 > "$t/cache/relay.build-profile"
 echo e2e-test-clock-v3 > "$t/cache/cli.build-profile"
 echo e2e-faults-v1 > "$t/cache/ohttp.build-profile"

@@ -31,9 +31,9 @@ def pins(data):
         key, value = match.groups()
         require(key not in result, "duplicate pin")
         result[key] = value
-    require(set(result) == {"CORE_TAG", "RELAY_SHA", "CLI_SHA", "OHTTP_RELAY_SHA", "PREVIOUS_CLI_SHA"}, "unexpected pin keys")
+    require(set(result) == {"CORE_TAG", "RELAY_SHA", "OHTTP_RELAY_SHA", "PREVIOUS_CLI_SHA"}, "unexpected pin keys")
     require(TAG.fullmatch(result["CORE_TAG"]), "invalid Core release tag")
-    for key in ("RELAY_SHA", "CLI_SHA", "OHTTP_RELAY_SHA"):
+    for key in ("RELAY_SHA", "OHTTP_RELAY_SHA"):
         require(SHA.fullmatch(result[key]), "invalid component commit")
     require(result["PREVIOUS_CLI_SHA"] == "none" or SHA.fullmatch(result["PREVIOUS_CLI_SHA"]), "invalid previous-release commit")
     return result

@@ -33,7 +33,7 @@ case "$CORE_TAG" in
     v[0-9]*.[0-9]*.[0-9]*) pass "CORE_TAG $CORE_TAG is a release tag" ;;
     *) fail "CORE_TAG '$CORE_TAG' is not a vX.Y.Z tag" ;;
 esac
-for pair in "RELAY_SHA=${RELAY_SHA:-}" "OHTTP_RELAY_SHA=${OHTTP_RELAY_SHA:-}" "CLI_SHA=${CLI_SHA:-}"; do
+for pair in "RELAY_SHA=${RELAY_SHA:-}" "OHTTP_RELAY_SHA=${OHTTP_RELAY_SHA:-}"; do
     var=${pair%%=*}
     value=${pair#*=}
     if printf '%s' "$value" | grep -qE '^[0-9a-f]{40}$'; then
@@ -42,6 +42,23 @@ for pair in "RELAY_SHA=${RELAY_SHA:-}" "OHTTP_RELAY_SHA=${OHTTP_RELAY_SHA:-}" "C
         fail "$var '$value' is not a 40-character commit"
     fi
 done
+
+if [ -f test-driver/Cargo.toml ] && grep -q '^name = "vauchi-e2e-cli"$' test-driver/Cargo.toml; then
+    pass "the current scripted driver belongs to e2e"
+else
+    fail "the current scripted driver must have an e2e-owned test-driver crate"
+fi
+if grep -q 'cargo build --features e2e-test-clock --manifest-path "\$here/../test-driver/Cargo.toml"' ci/build-pinned-binaries.sh; then
+    pass "the pinned set builds its current driver from e2e"
+else
+    fail "build-pinned-binaries.sh must build the e2e-owned current driver"
+fi
+
+if [ -z "${CLI_SHA:-}" ]; then
+    pass "no current CLI repository pin remains"
+else
+    fail "CLI_SHA must retire with the out-of-repository current driver"
+fi
 
 case "${PREVIOUS_CLI_SHA:-}" in
     none) pass "PREVIOUS_CLI_SHA is none: no store release yet" ;;

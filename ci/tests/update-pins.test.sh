@@ -5,8 +5,8 @@
 #
 # ci/update-pins.sh, the pins bot (vauchi/private#1032 decision D7,
 # private#1034): each component of the pinned set moves to the head of its
-# main only when that head's pipeline passed and, for the relay and the
-# CLI, the head pins the set's Core tag. Local bare repos stand in for the
+# main only when that head's pipeline passed and, for the relay, the head
+# pins the set's Core tag. Local bare repos stand in for the
 # components; a fake curl answers the pipeline lookups.
 set -eu
 here=$(cd "$(dirname "$0")/../.." && pwd)
@@ -40,14 +40,13 @@ cat > "$t/e2e/ci/pins.env" <<EOF
 CORE_TAG=v0.97.0
 RELAY_SHA=$old
 OHTTP_RELAY_SHA=$old
-CLI_SHA=$old
 EOF
 cat > "$t/e2e/Cargo.toml" <<EOF
 vauchi-relay = { git = "https://gitlab.com/vauchi/relay.git", rev = "$old" }
 EOF
 
-# Pipelines: relay's head passed, ohttp-relay's failed, cli's passed (but
-# it pins another Core tag).
+# Pipelines: relay's head passed, ohttp-relay's failed. The retired CLI
+# repository also has a green head, which the updater must ignore.
 cat > "$t/bin/curl" <<EOF
 #!/bin/sh
 out=""; url=""
@@ -77,8 +76,7 @@ cat "$t/out"
 [ "$rc" = 0 ] || fail "a moved pin must exit 0, got $rc"
 grep -qx "RELAY_SHA=$relay_head" "$t/e2e/ci/pins.env" || fail "the relay must move to its green head on the set's Core tag"
 grep -q "rev = \"$relay_head\"" "$t/e2e/Cargo.toml" || fail "e2e's relay dependency must follow RELAY_SHA"
-grep -qx "CLI_SHA=$old" "$t/e2e/ci/pins.env" || fail "a CLI head on another Core tag must wait"
-grep -q "cli: waits" "$t/out" || fail "the waiting CLI must be reported"
+! grep -q "cli:" "$t/out" || fail "the retired current CLI pin must not advance"
 grep -qx "OHTTP_RELAY_SHA=$old" "$t/e2e/ci/pins.env" || fail "a head whose pipeline failed must wait"
 grep -q "ohttp-relay: waits" "$t/out" || fail "the waiting OHTTP relay must be reported"
 grep -qx "CORE_TAG=v0.97.0" "$t/e2e/ci/pins.env" || fail "the bot must leave CORE_TAG alone"
