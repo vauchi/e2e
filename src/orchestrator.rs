@@ -15,7 +15,7 @@ use tokio::sync::RwLock;
 use tokio::time::sleep;
 use tracing::{debug, info};
 
-use crate::device::CliDevice;
+use crate::device::{CliDevice, DeviceType};
 use crate::error::{E2eError, E2eResult};
 use crate::ohttp_relay_manager::{OhttpRelayConfig, OhttpRelayManager};
 use crate::relay_manager::{RelayConfig, RelayManager};
@@ -760,6 +760,18 @@ impl Orchestrator {
         let responder = self
             .user(responder_name)
             .ok_or_else(|| E2eError::user(format!("User '{}' not found", responder_name)))?;
+        let tui_exchange = {
+            let initiator = initiator.read().await;
+            let responder = responder.read().await;
+            let initiator_device = initiator
+                .primary_device()
+                .ok_or_else(|| E2eError::device("No primary device"))?;
+            let responder_device = responder
+                .primary_device()
+                .ok_or_else(|| E2eError::device("No primary device"))?;
+            initiator_device.read().await.device_type() == DeviceType::Tui
+                || responder_device.read().await.device_type() == DeviceType::Tui
+        };
 
         info!("Link exchange: {} -> {}", initiator_name, responder_name);
 
@@ -788,15 +800,19 @@ impl Orchestrator {
         // Establish the first ratchet direction both ways so callers can
         // immediately publish cards or visibility changes. Core gives a
         // device one sync a minute, so each round needs its own cohort minute.
-        for _ in 0..2 {
-            self.advance_clocks_a_minute().await?;
-            {
-                let user = initiator.read().await;
-                user.sync_all().await?;
-            }
-            {
-                let user = responder.read().await;
-                user.sync_all().await?;
+        // TUI journeys validate contact creation and have no injected clock;
+        // CLI and Core devices also prove the publication rounds.
+        if !tui_exchange {
+            for _ in 0..2 {
+                self.advance_clocks_a_minute().await?;
+                {
+                    let user = initiator.read().await;
+                    user.sync_all().await?;
+                }
+                {
+                    let user = responder.read().await;
+                    user.sync_all().await?;
+                }
             }
         }
 
