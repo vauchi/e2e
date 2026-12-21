@@ -36,6 +36,9 @@ async fn emails_seen_by(orch: &Orchestrator, viewer: &str, contact: &str) -> Vec
 }
 
 async fn share_email(orch: &Orchestrator, owner: &str, contact: &str, email: &str) {
+    orch.advance_clocks_a_minute()
+        .await
+        .expect("move the update to a fresh sync minute");
     let user = orch.user(owner).expect("owner");
     let user = user.read().await;
     user.add_field("email", "Email", email)
@@ -66,7 +69,7 @@ async fn integration_the_previous_release_and_the_current_exchange_and_see_each_
 
     share_email(&orch, "Previous", "Current", PREVIOUS_EMAIL).await;
     share_email(&orch, "Current", "Previous", CURRENT_EMAIL).await;
-    orch.sync_all().await.expect("sync both");
+    orch.sync_all_next_minute().await.expect("sync both");
 
     assert_eq!(
         emails_seen_by(&orch, "Current", "Previous").await,

@@ -116,9 +116,10 @@ pub fn exchange_data(output: &str) -> String {
         .map(str::trim)
         .find(|line| {
             line.len() >= 20
-                && line
-                    .chars()
-                    .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '='))
+                && (line.contains("|{")
+                    || line
+                        .chars()
+                        .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '=')))
         })
         .unwrap_or_else(|| panic!("no exchange data in {output}"))
         .to_string()

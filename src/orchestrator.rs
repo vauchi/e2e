@@ -786,8 +786,10 @@ impl Orchestrator {
         tokio::try_join!(responder_complete, initiator_complete)?;
 
         // Establish the first ratchet direction both ways so callers can
-        // immediately publish cards or visibility changes.
+        // immediately publish cards or visibility changes. Core gives a
+        // device one sync a minute, so each round needs its own cohort minute.
         for _ in 0..2 {
+            self.advance_clocks_a_minute().await?;
             {
                 let user = initiator.read().await;
                 user.sync_all().await?;

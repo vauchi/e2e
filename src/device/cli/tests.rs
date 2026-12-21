@@ -270,6 +270,16 @@ abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+/=
 
 // @internal
 #[test]
+fn test_extract_qr_data_with_cohort_registry() {
+    let output = "QR data:\nV0JFWAPq9jD34O4oIJHiEOY+rnamp97FOwNKiJA7zHUWoYVHm/3T7rkuPvvYe3U=|{\"version\":1}";
+    assert_eq!(
+        CliDevice::extract_qr_data(output).unwrap(),
+        "V0JFWAPq9jD34O4oIJHiEOY+rnamp97FOwNKiJA7zHUWoYVHm/3T7rkuPvvYe3U=|{\"version\":1}"
+    );
+}
+
+// @internal
+#[test]
 fn test_parse_card_empty() {
     let output = r#"
 ──────────────────────────────────────────────────

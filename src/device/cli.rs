@@ -397,10 +397,13 @@ impl CliDevice {
                 continue;
             }
 
-            // Check if it looks like base64 data
-            if line
-                .chars()
-                .all(|c| c.is_alphanumeric() || c == '+' || c == '/' || c == '=')
+            // Check if it looks like base64 data, optionally followed by the
+            // cohort registry JSON that current exchange data carries.
+            let (qr, registry) = line.split_once('|').unwrap_or((line, ""));
+            if (registry.is_empty() || registry.starts_with('{'))
+                && qr
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '+' || c == '/' || c == '=')
             {
                 return Ok(line.to_string());
             }

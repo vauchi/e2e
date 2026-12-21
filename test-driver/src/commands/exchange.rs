@@ -13,6 +13,7 @@ use anyhow::{Context, Result, bail};
 use vauchi_core::Identity;
 use vauchi_core::contact_card::ContactCard;
 use vauchi_core::exchange::tcp_transport::TcpDirectTransport;
+use vauchi_core::identity::RegistryBroadcast;
 use vauchi_core::exchange::{
     ExchangeEvent, ExchangeQR, ExchangeSession, ExchangeState, ManualConfirmationVerifier,
     ProximityConfidence, UsbRole,
@@ -26,6 +27,7 @@ use crate::display;
 
 const PENDING_QR_FILE: &str = ".pending_qr_exchange";
 const PENDING_QR_MAGIC: &[u8; 5] = b"VQRS1";
+const REGISTRY_FOLLOWS: char = '|';
 
 fn save_pending_qr(config: &CliConfig, session: &ExchangeSession) -> Result<()> {
     let secret = session
@@ -113,6 +115,8 @@ pub fn start(config: &CliConfig, locale: &str) -> Result<()> {
         ),
         None => bail!("QR code not generated"),
     };
+    let (registry, _device_key) = wb.cohort_exchange_bootstrap()?;
+    let qr_data = format!("{qr_data}{REGISTRY_FOLLOWS}{}", registry.to_json());
     save_pending_qr(config, &session)?;
 
     display::info(&display::t("cli.cmd.exchange.share_with_user", locale));
@@ -137,14 +141,18 @@ pub fn start(config: &CliConfig, locale: &str) -> Result<()> {
 /// person's QR. Both people must run `start` before either runs `complete` so
 /// both sides derive the channel from the same two ephemeral keys.
 ///
-/// After creating the contact, queues our initial card for delivery
-/// and runs a sync to send it immediately.
+/// After creating the contact, publishes our live card through the cohort
+/// sync so the responder establishes its sending chain.
 pub fn complete(config: &CliConfig, data: &str, _locale: &str) -> Result<()> {
     let mut wb = open_vauchi(config)?;
 
     // Capture exchange events (ContactAdded) for the activity log.
     let event_rx = register_activity_log_handler(&wb);
 
+    let (data, their_registry) = match data.split_once(REGISTRY_FOLLOWS) {
+        Some((qr, registry)) => (qr, Some(RegistryBroadcast::from_json(registry)?)),
+        None => (data, None),
+    };
     let qr = ExchangeQR::from_data_string(data)?;
 
     if qr.is_expired(crate::clock::shared().unix_seconds()) {
@@ -205,36 +213,31 @@ pub fn complete(config: &CliConfig, data: &str, _locale: &str) -> Result<()> {
         _ => bail!("Session not in Complete state"),
     };
 
-    let contact_id = contact.id().to_string();
     // One initiator, one responder via the session seam — NOT
     // create_ratchet_as_initiator on both sides, which makes two initiators
     // that can never decrypt each other (2026-06-28-sync-delivery-sent-not-received).
     let (ratchet, is_initiator) = session
         .build_exchange_ratchet(&contact)
         .map_err(|e| anyhow::anyhow!("failed to build exchange ratchet: {e:?}"))?;
-    wb.save_exchanged_contact(&contact, &ratchet, is_initiator)?;
+    match their_registry {
+        Some(registry) => {
+            wb.save_exchanged_cohort_contact(&contact, &ratchet, is_initiator, &registry, true)?;
+        }
+        None => wb.save_exchanged_contact(&contact, &ratchet, is_initiator)?,
+    }
     fs::remove_file(config.data_dir.join(PENDING_QR_FILE))
         .context("Failed to remove completed QR exchange state")?;
 
-    // Queue our card for delivery and sync immediately.
-    // The initial card establishes the responder's receive chain so
-    // both parties can send updates.
-    match wb.queue_initial_card_for_contact(&contact_id) {
-        Ok(()) => {
-            if let Err(e) = wb.connect() {
-                display::warning(&format!("Could not connect to relay: {e}"));
-            } else if let Err(e) = wb.sync() {
-                display::warning(&format!("Could not sync: {e}"));
-            } else {
-                display::info("Sent initial card to enable bidirectional messaging");
-            }
-            wb.disconnect();
-        }
-        Err(e) => {
-            display::warning(&format!("Could not prepare initial card: {e}"));
-            display::info("Run 'vauchi sync' to send your card later.");
-        }
+    // Publish the live card through the cohort sync so the responder receives
+    // it and establishes its sending chain for later updates.
+    if let Err(e) = wb.connect() {
+        display::warning(&format!("Could not connect to relay: {e}"));
+    } else if let Err(e) = wb.sync() {
+        display::warning(&format!("Could not sync: {e}"));
+    } else {
+        display::info("Sent initial card to enable bidirectional messaging");
     }
+    wb.disconnect();
 
     // Note: C1 post-exchange delay is in-memory only (Instant). It cannot
     // survive the CLI's per-command Vauchi lifecycle. C1 is effective in

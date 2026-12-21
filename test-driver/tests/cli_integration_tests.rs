@@ -535,9 +535,10 @@ mod contact_exchange {
             .map(str::trim)
             .find(|line| {
                 line.len() >= 20
-                    && line
-                        .chars()
-                        .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '='))
+                    && (line.contains("|{")
+                        || line
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '=')))
             })
             .expect("exchange output contains QR data")
             .to_string()
@@ -1075,9 +1076,10 @@ mod visibility_labels {
             .map(str::trim)
             .find(|line| {
                 line.len() >= 20
-                    && line
-                        .chars()
-                        .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '='))
+                    && (line.contains("|{")
+                        || line
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '=')))
             })
             .expect("exchange output contains QR data")
             .to_string()
@@ -2834,9 +2836,10 @@ mod contact_tags {
             .map(str::trim)
             .find(|line| {
                 line.len() >= 20
-                    && line
-                        .chars()
-                        .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '='))
+                    && (line.contains("|{")
+                        || line
+                            .chars()
+                            .all(|c| c.is_alphanumeric() || matches!(c, '+' | '/' | '=')))
             })
             .expect("exchange output contains QR data")
             .to_string()
