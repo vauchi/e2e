@@ -248,8 +248,7 @@ async fn integration_cli_users_in_delayed_mode_receive_updates() {
 
     let mut arrived = false;
     for _ in 0..4 {
-        alice.read().await.sync_all().await.expect("Alice sync");
-        bob.read().await.sync_all().await.expect("Bob sync");
+        orch.sync_all_next_minute().await.expect("sync round");
         let card = bob
             .read()
             .await
@@ -322,8 +321,7 @@ async fn integration_cli_users_receive_updates_after_learning_the_window() {
 
     let mut arrived = false;
     for _ in 0..4 {
-        alice.read().await.sync_all().await.expect("Alice sync");
-        bob.read().await.sync_all().await.expect("Bob sync");
+        orch.sync_all_next_minute().await.expect("sync round");
         let card = bob
             .read()
             .await

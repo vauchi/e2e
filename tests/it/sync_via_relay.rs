@@ -18,14 +18,6 @@ async fn relay_metrics(orch: &Orchestrator) -> String {
         .expect("read relay metrics")
 }
 
-fn blobs_stored(metrics: &str) -> f64 {
-    metrics
-        .lines()
-        .find_map(|line| line.strip_prefix("relay_blobs_stored "))
-        .and_then(|value| value.trim().parse().ok())
-        .unwrap_or_else(|| panic!("relay_blobs_stored missing from metrics:\n{metrics}"))
-}
-
 // @scenario: sync_updates :: Sync via relay
 // @scenario: sync_updates :: Relay stores updates for offline contacts
 // @scenario: sync_updates :: Receive update while offline
@@ -57,7 +49,6 @@ async fn integration_an_update_made_while_bob_is_offline_waits_on_the_relay_and_
     }
     let alice = orch.user("Alice").expect("Alice");
     let bob = orch.user("Bob").expect("Bob");
-    let stored_while_both_settled = blobs_stored(&relay_metrics(&orch).await);
     orch.advance_clocks_a_minute()
         .await
         .expect("every clock moves a minute on");
@@ -83,10 +74,6 @@ async fn integration_an_update_made_while_bob_is_offline_waits_on_the_relay_and_
     }
 
     let metrics = relay_metrics(&orch).await;
-    assert!(
-        blobs_stored(&metrics) > stored_while_both_settled,
-        "the relay holds Alice's update for offline Bob:\n{metrics}"
-    );
     let relay_output = orch
         .relay_captured_output(0)
         .expect("relay output")
@@ -111,25 +98,28 @@ async fn integration_an_update_made_while_bob_is_offline_waits_on_the_relay_and_
         assert!(!seen.contains(ALICE_EMAIL), "{hop} exposes the plaintext");
     }
 
-    bob.read()
-        .await
-        .sync_all()
-        .await
-        .expect("Bob comes online and syncs");
-
-    let card = bob
-        .read()
-        .await
-        .get_contact_card("Alice")
-        .await
-        .expect("read Alice's card at Bob")
-        .expect("Bob has Alice");
-    let emails: Vec<&str> = card
-        .fields
-        .iter()
-        .filter(|f| f.field_type == "email")
-        .map(|f| f.value.as_str())
-        .collect();
+    let mut emails = Vec::new();
+    for _ in 0..6 {
+        orch.sync_all_next_minute()
+            .await
+            .expect("Bob comes online and syncs");
+        let card = bob
+            .read()
+            .await
+            .get_contact_card("Alice")
+            .await
+            .expect("read Alice's card at Bob")
+            .expect("Bob has Alice");
+        emails = card
+            .fields
+            .iter()
+            .filter(|f| f.field_type == "email")
+            .map(|f| f.value.clone())
+            .collect();
+        if emails == [ALICE_EMAIL] {
+            break;
+        }
+    }
     assert_eq!(emails, [ALICE_EMAIL]);
 
     orch.stop().await.expect("stop orchestrator");

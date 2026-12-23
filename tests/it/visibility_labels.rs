@@ -160,16 +160,9 @@ async fn integration_label_visibility_sync() {
             .expect("Failed to hide field");
     }
 
-    // Sync
-    {
-        let alice = alice.read().await;
-        alice.sync_all().await.expect("Failed to sync Alice");
-    }
-
-    {
-        let bob = bob.read().await;
-        bob.sync_all().await.expect("Failed to sync Bob");
-    }
+    orch.sync_all_next_minute()
+        .await
+        .expect("Failed to sync Alice and Bob");
 
     // Verify Alice's card is intact (owner always sees all their own fields)
     {

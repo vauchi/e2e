@@ -241,7 +241,7 @@ async fn integration_ohttp_split_relay_config_routes_via_ohttp_relay() {
     }
 
     for _ in 0..2 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("Two-user sync round via split ohttp failed");
     }

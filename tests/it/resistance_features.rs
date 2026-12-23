@@ -9,7 +9,7 @@
 //!
 //! Feature: resistance_features.feature @duress @emergency @hidden @panic
 
-use vauchi_core::{AuthMode, Contact, ContactCard, SymmetricKey, Vauchi, VauchiError};
+use vauchi_core::{AuthMode, BroadcastResult, Contact, ContactCard, SymmetricKey, Vauchi};
 
 // Helper to create a test contact with a unique PK
 fn make_contact(pk_byte: u8, name: &str) -> Contact {
@@ -349,7 +349,7 @@ fn test_emergency_broadcast_max_contacts() {
 
 /// @scenario: Send emergency broadcast queues for delivery
 #[test]
-fn test_send_emergency_broadcast_defers_without_cohort_carrier() {
+fn test_send_emergency_broadcast_without_cohort_carrier_reports_no_delivery() {
     let mut vauchi = Vauchi::in_memory().unwrap();
     vauchi.create_identity("Alice").unwrap();
 
@@ -371,8 +371,8 @@ fn test_send_emergency_broadcast_defers_without_cohort_carrier() {
     let result = vauchi.send_emergency_broadcast();
 
     assert!(
-        matches!(result, Err(VauchiError::SendDeferred)),
-        "the retired mailbox carrier must defer instead of reporting delivery: {result:?}"
+        matches!(result, Ok(BroadcastResult { sent: 0, total: 1 })),
+        "without a cohort carrier the broadcast must report no delivery: {result:?}"
     );
 }
 
@@ -406,8 +406,8 @@ fn test_emergency_broadcast_honors_blocked_status() {
     let result = vauchi.send_emergency_broadcast();
 
     assert!(
-        matches!(result, Err(VauchiError::SendDeferred)),
-        "the retired mailbox carrier must defer instead of reporting delivery: {result:?}"
+        matches!(result, Ok(BroadcastResult { sent: 0, total: 1 })),
+        "without a cohort carrier the broadcast must report no delivery: {result:?}"
     );
 }
 
