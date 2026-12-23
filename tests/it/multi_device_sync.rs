@@ -2288,6 +2288,7 @@ async fn bob_holds_field(bob: &SharedUser, label: &str, value: &str, expected: b
     })
 }
 
+// @scenario: contact_recovery :: Recovery when user has multiple devices
 // @scenario: release_privacy_multidevice_certification.feature:Revocation and replacement preserve continuity
 /// Release certification: after an exchanged three-device topology gains A4
 /// and revokes A2, the active devices retain the exact permitted update.

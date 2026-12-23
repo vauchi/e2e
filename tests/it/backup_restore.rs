@@ -4,7 +4,8 @@
 
 //! Fresh full restore must preserve sharing choices and existing relationships.
 
-use vauchi_e2e_tests::device::{CliDevice, Device};
+use vauchi_e2e_tests::device::{CliDevice, Device, TEST_CLOCK_ENV};
+use vauchi_e2e_tests::relay_manager::RelayManager;
 
 use crate::ohttp_helpers::spawn_ohttp_stack;
 
@@ -19,9 +20,25 @@ fn device(name: &str, relay: &str, outer: &str, anchor: &[u8; 32]) -> CliDevice 
     device
 }
 
-async fn sync_pair(alice: &CliDevice, bob: &CliDevice) {
-    alice.sync().await.unwrap();
-    bob.sync().await.unwrap();
+async fn sync_pair(
+    alice: &mut CliDevice,
+    bob: &mut CliDevice,
+    relays: &RelayManager,
+    epoch: &mut u64,
+) {
+    *epoch += 61;
+    relays
+        .relay(0)
+        .unwrap()
+        .set_ohttp_clock(*epoch)
+        .await
+        .unwrap();
+    for device in [alice, bob] {
+        device
+            .set_command_env(TEST_CLOCK_ENV, &epoch.to_string())
+            .unwrap();
+        device.sync().await.unwrap();
+    }
 }
 
 // @scenario: backup_format_versioning :: Restored contacts continue exchanging updates
@@ -29,8 +46,9 @@ async fn sync_pair(alice: &CliDevice, bob: &CliDevice) {
 async fn integration_full_backup_restore_preserves_sharing_and_two_way_updates() {
     let (mut relays, mut outer, relay_url, outer_url) = spawn_ohttp_stack().await;
     let anchor = relays.relay(0).unwrap().ohttp_anchor().unwrap();
-    let alice = device("Alice", &relay_url, &outer_url, &anchor);
-    let bob = device("Bob", &relay_url, &outer_url, &anchor);
+    let mut alice = device("Alice", &relay_url, &outer_url, &anchor);
+    let mut bob = device("Bob", &relay_url, &outer_url, &anchor);
+    let mut epoch = relays.relay(0).unwrap().ohttp_clock();
     alice.create_identity("Alice").await.unwrap();
     bob.create_identity("Bob").await.unwrap();
     let public_id = alice.get_public_id().await.unwrap();
@@ -71,7 +89,7 @@ async fn integration_full_backup_restore_preserves_sharing_and_two_way_updates()
         .await
         .unwrap();
     for _ in 0..3 {
-        sync_pair(&alice, &bob).await;
+        sync_pair(&mut alice, &mut bob, &relays, &mut epoch).await;
     }
     let choices = alice.label_state("Work").await.unwrap();
     assert_eq!(choices.visible_fields, ["PrivatePhone", "SharedEmail"]);
@@ -86,7 +104,10 @@ async fn integration_full_backup_restore_preserves_sharing_and_two_way_updates()
     std::fs::copy(backup, &backup_path).unwrap();
     drop(alice);
 
-    let restored = device("Alice replacement", &relay_url, &outer_url, &anchor);
+    let mut restored = device("Alice replacement", &relay_url, &outer_url, &anchor);
+    restored
+        .set_command_env(TEST_CLOCK_ENV, &epoch.to_string())
+        .unwrap();
     let path = backup_path.to_str().unwrap();
     assert!(!restored.has_identity().await);
     let error = restored
@@ -134,8 +155,8 @@ async fn integration_full_backup_restore_preserves_sharing_and_two_way_updates()
         .unwrap();
     bob.edit_field("BobPhone", "+12025550364").await.unwrap();
     let mut arrived = false;
-    for _ in 0..6 {
-        sync_pair(&restored, &bob).await;
+    for _ in 0..10 {
+        sync_pair(&mut restored, &mut bob, &relays, &mut epoch).await;
         let from_alice = bob.get_contact_card("Alice").await.unwrap().unwrap();
         let from_bob = restored.get_contact_card("Bob").await.unwrap().unwrap();
         assert!(!from_alice.fields.iter().any(|f| f.label == "PrivatePhone"));
