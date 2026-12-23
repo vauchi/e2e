@@ -997,7 +997,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2552,7 +2552,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -2987,7 +2987,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3377,7 +3377,7 @@ dependencies = [
 [[package]]
 name = "vauchi-app"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0#67cf3994ec876ca7de85b549c0dbf380cf2f9b4b"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -3417,7 +3417,7 @@ dependencies = [
 [[package]]
 name = "vauchi-core"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0#67cf3994ec876ca7de85b549c0dbf380cf2f9b4b"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -3496,7 +3496,7 @@ dependencies = [
 [[package]]
 name = "vauchi-protocol"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0#67cf3994ec876ca7de85b549c0dbf380cf2f9b4b"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
 dependencies = [
  "serde",
  "serde_json",
@@ -3605,7 +3605,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -3698,15 +3698,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets 0.52.6",
-]
-
-[[package]]
-name = "windows-sys"
-version = "0.61.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc"
-dependencies = [
- "windows-link 0.2.1",
 ]
 
 [[package]]
