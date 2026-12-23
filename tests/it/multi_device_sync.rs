@@ -1191,48 +1191,7 @@ async fn integration_six_device_faulted_relay_delivery_converges_exact_values() 
 async fn integration_six_device_duplicate_ohttp_delivery_converges_exact_values() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("all linked devices should synchronize their topology");
-    }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("Alice device should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("Bob device should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("Bob device should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("Alice device should complete exchange");
-    }
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("exchange state should synchronize before the fault");
-    }
+    let (alice, bob) = exchanged_six_device_pair(&mut orch).await;
 
     {
         let alice = alice.read().await;
