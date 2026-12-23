@@ -344,9 +344,11 @@ fn init_named_identity(data_dir: &Path, name: &str, hop: &[&str]) {
 fn qr_token(output: &str) -> String {
     for line in output.lines() {
         let trimmed = line.trim();
-        if trimmed.len() >= 40
-            && !trimmed.contains(['█', '▀', '▄'])
-            && trimmed
+        let (qr, registry) = trimmed.split_once('|').unwrap_or((trimmed, ""));
+        if qr.len() >= 40
+            && (registry.is_empty() || registry.starts_with('{'))
+            && !qr.contains(['█', '▀', '▄'])
+            && qr
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '+' || c == '/' || c == '=')
         {
@@ -354,6 +356,12 @@ fn qr_token(output: &str) -> String {
         }
     }
     panic!("no QR token in output: {output}");
+}
+
+#[test]
+fn qr_token_keeps_the_cohort_registry_with_the_payload() {
+    let payload = format!("{}|{{\"version\":2}}", "A".repeat(320));
+    assert_eq!(qr_token(&payload), payload);
 }
 
 fn exchange_start(data_dir: &Path, hop: &[&str]) -> String {
@@ -477,11 +485,11 @@ async fn panic_shred_with_contacts_sends_nothing_and_the_contact_keeps_me() {
 /// period, `execute-deletion` must deliver Bob's revocation and the
 /// relay purge through the OHTTP outer hop only, and Bob must observe
 /// the revocation. The grace period is crossed by pinning the test
-/// clock (`VAUCHI_TEST_CLOCK_EPOCH`) is used only while scheduling,
-/// eight days in the past. Execution and Bob's sync use real time, so
-/// the oracle validates normal OHTTP key handling as well as the
-/// deletion fan-out. The variable is compiled into the dedicated E2E
-/// CLI binary only; release binaries ignore it.
+/// clock (`VAUCHI_TEST_CLOCK_EPOCH`) places scheduling eight days in the
+/// past and execution plus Bob's sync one minute after the exchange syncs,
+/// so Core accepts the deletion fan-out and the oracle validates OHTTP key
+/// handling as well. The variable is compiled into the dedicated E2E CLI
+/// binary only; release binaries ignore it.
 // @internal
 #[tokio::test]
 async fn hard_shred_after_grace_fanout_over_outer_hop_only() {
@@ -510,8 +518,8 @@ async fn hard_shred_after_grace_fanout_over_outer_hop_only() {
     );
 
     // Schedule eight days in the past with the dedicated E2E binary. The
-    // destructive action and the receiver's sync deliberately use their
-    // normal clocks, avoiding an artificial OHTTP-key time jump.
+    // destructive action and receiver sync share the next cohort minute,
+    // after the exchange-sync minute, so Core accepts the revocation flush.
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("system clock after epoch")
@@ -533,10 +541,19 @@ async fn hard_shred_after_grace_fanout_over_outer_hop_only() {
     // Alice executes after the elapsed grace period. The fan-out (relay
     // purge + Bob's revocation delivery) must go through the outer hop;
     // the report must show both legs.
-    let outcome = run_cli_pty(
+    let delivered_epoch = now.saturating_add(61);
+    relay_mgr
+        .relay(0)
+        .expect("test relay")
+        .set_ohttp_clock(delivered_epoch)
+        .await
+        .expect("relay clock should advance with the clients");
+    let delivered_at = delivered_epoch.to_string();
+    let outcome = run_cli_pty_env(
         &with_hop(&["gdpr", "execute-deletion"], &hop),
         "EXECUTE\n",
         alice.path(),
+        &[("VAUCHI_TEST_CLOCK_EPOCH", &delivered_at)],
     );
     assert!(
         !outcome.timed_out,
@@ -559,11 +576,29 @@ async fn hard_shred_after_grace_fanout_over_outer_hop_only() {
         outcome.stdout
     );
 
-    // Bob's normal-clock sync crypto-shreds Alice's CEK and removes her
-    // contact row after receiving the delivered revocation.
-    let sync = run_cli(&with_hop(&["sync"], &hop), &[], bob.path());
-    assert!(sync.success, "pinned sync should succeed: {}", sync.stderr);
-    let bob_contacts = contacts_list(bob.path(), &hop);
+    // Bob's sync crypto-shreds Alice's CEK and removes her contact row
+    // after the delivered revocation arrives.
+    let mut bob_contacts = String::new();
+    for round in 0..6 {
+        let receive_epoch = delivered_epoch + round * 61;
+        relay_mgr
+            .relay(0)
+            .expect("test relay")
+            .set_ohttp_clock(receive_epoch)
+            .await
+            .expect("relay clock should advance with Bob");
+        let receive_at = receive_epoch.to_string();
+        let sync = run_cli(
+            &with_hop(&["sync"], &hop),
+            &[("VAUCHI_TEST_CLOCK_EPOCH", &receive_at)],
+            bob.path(),
+        );
+        assert!(sync.success, "pinned sync should succeed: {}", sync.stderr);
+        bob_contacts = contacts_list(bob.path(), &hop);
+        if !bob_contacts.contains("Alice") {
+            break;
+        }
+    }
     assert!(
         !bob_contacts.contains("Alice"),
         "Bob must observe Alice's revocation (contact removed), got: {bob_contacts}"

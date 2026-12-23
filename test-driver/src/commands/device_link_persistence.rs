@@ -129,18 +129,8 @@ mod tests {
         let identity = vauchi.identity().unwrap();
         let seed = *identity.master_seed();
         let phone = identity.create_device_info(1);
-        let tablet = DeviceInfo::derive(
-            &seed,
-            DeviceNumber::from_u32(1),
-            "Alice tablet".into(),
-            1,
-        );
-        let laptop = DeviceInfo::derive(
-            &seed,
-            DeviceNumber::from_u32(2),
-            "Alice laptop".into(),
-            1,
-        );
+        let tablet = DeviceInfo::derive(&seed, DeviceNumber::from_u32(1), "Alice tablet".into(), 1);
+        let laptop = DeviceInfo::derive(&seed, DeviceNumber::from_u32(2), "Alice laptop".into(), 1);
 
         let mut previous = identity.initial_device_registry();
         previous

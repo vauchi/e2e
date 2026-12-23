@@ -13,11 +13,11 @@ use anyhow::{Context, Result, bail};
 use vauchi_core::Identity;
 use vauchi_core::contact_card::ContactCard;
 use vauchi_core::exchange::tcp_transport::TcpDirectTransport;
-use vauchi_core::identity::RegistryBroadcast;
 use vauchi_core::exchange::{
     ExchangeEvent, ExchangeQR, ExchangeSession, ExchangeState, ManualConfirmationVerifier,
     ProximityConfidence, UsbRole,
 };
+use vauchi_core::identity::RegistryBroadcast;
 use vauchi_core::{Command, Event};
 use zeroize::Zeroizing;
 

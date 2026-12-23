@@ -375,7 +375,10 @@ pub fn finish(config: &CliConfig, response_data: &str) -> Result<()> {
     }
 
     display::success(&format!("Joined identity: {}", response.display_name()));
-    display::info(&format!("Device index: {}", response.device_number().to_u32()));
+    display::info(&format!(
+        "Device index: {}",
+        response.device_number().to_u32()
+    ));
 
     let _ = fs::remove_file(&link_key_path);
     let _ = fs::remove_file(&device_name_path);

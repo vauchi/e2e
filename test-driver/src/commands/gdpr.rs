@@ -360,10 +360,28 @@ fn execute_deletion_purging_with(
         return Ok(None);
     }
     // Read before the shred: executing it leaves the deletion state behind.
-    let erase_guardian_set = DeletionManager::new(wb.storage()).scheduled_erases_guardian_set()?;
+    let deletion_manager = DeletionManager::new(wb.storage());
+    let erase_guardian_set = deletion_manager.scheduled_erases_guardian_set()?;
     let identity = wb
         .identity()
         .ok_or_else(|| anyhow::anyhow!("No identity found"))?;
+    let token_ok = match deletion_manager.deletion_state()? {
+        DeletionState::Scheduled {
+            scheduled_at,
+            execute_at,
+            ..
+        } => {
+            token.created_at() >= scheduled_at && wb.storage().clock().unix_seconds() >= execute_at
+        }
+        _ => false,
+    };
+    let cohort_notified = if token_ok {
+        let revocations = deletion_manager.build_identity_revocations(identity)?;
+        wb.publish_identity_revocations_to_cohorts(&revocations)
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let secure_storage = create_secure_storage(config)?;
     let shred_manager = ShredManager::new(
         wb.storage(),
@@ -377,9 +395,10 @@ fn execute_deletion_purging_with(
         purge,
     };
     let mut lines = vec![display::info_line("Destroying identity...")];
-    let report = shred_manager
+    let mut report = shred_manager
         .hard_shred(token, Some(&mut purge), None)
         .map_err(|e| anyhow::anyhow!("Shred failed: {}", e))?;
+    report.contacts_notified = report.contacts_notified.max(cohort_notified);
     if !report.relay_purge_sent {
         lines.push(display::warning_line(
             "The relay could not be reached to purge your data; the local deletion continued.",
