@@ -1388,77 +1388,9 @@ async fn integration_six_device_concurrent_field_edits_converge() {
 async fn integration_six_device_bounded_clock_skew_converges_to_later_update() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp_with_device_envs(
-        "Alice",
-        vec![
-            std::collections::HashMap::new(),
-            std::collections::HashMap::new(),
-            std::collections::HashMap::new(),
-        ],
-    )
-    .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp_with_device_envs(
-        "Bob",
-        vec![
-            std::collections::HashMap::new(),
-            std::collections::HashMap::new(),
-            std::collections::HashMap::new(),
-        ],
-    )
-    .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-    let (alice_bob_contact_id, bob_alice_contact_id) = {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("A1 should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("B1 should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("B1 should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("A1 should complete exchange");
-        (
-            exchanged_contact_id(
-                &alice
-                    .list_contacts_on_device(0)
-                    .await
-                    .expect("A1 should list contacts after exchange"),
-                "Bob",
-            ),
-            exchanged_contact_id(
-                &bob.list_contacts_on_device(0)
-                    .await
-                    .expect("B1 should list contacts after exchange"),
-                "Alice",
-            ),
-        )
-    };
-    for _ in 0..2 {
-        orch.sync_all()
-            .await
-            .expect("exchange state should synchronize before skewed edits");
-    }
+    let (alice, bob) = exchanged_six_device_pair(&mut orch).await;
+    let alice_bob_contact_id = contact_id_on_device(&alice, 0, "Bob").await;
+    let bob_alice_contact_id = contact_id_on_device(&bob, 0, "Alice").await;
 
     {
         let alice = alice.read().await;
@@ -1473,7 +1405,7 @@ async fn integration_six_device_bounded_clock_skew_converges_to_later_update() {
     }
     let mut baseline_missing = Vec::new();
     for _ in 0..8 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("shared field should synchronize before competing edits");
         baseline_missing = missing_six_device_phone_cards_by_contact_id(
@@ -1502,11 +1434,11 @@ async fn integration_six_device_bounded_clock_skew_converges_to_later_update() {
             .edit_field("ClockSkewPhone", "+12025551101")
             .await
             .expect("A1 should make the earlier edit");
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("system clock should be after the Unix epoch")
-            .as_secs();
-        let a2_clock_epoch = now.saturating_add(30).to_string();
+        let a2_clock_epoch = orch
+            .relay_ohttp_clock(0)
+            .expect("the shared cohort clock should be readable")
+            .saturating_add(30)
+            .to_string();
         let mut a2 = a2.write().await;
         a2.set_command_env("VAUCHI_TEST_CLOCK_EPOCH", &a2_clock_epoch)
             .expect("A2 should accept the scoped test clock");
@@ -1528,7 +1460,7 @@ async fn integration_six_device_bounded_clock_skew_converges_to_later_update() {
 
     let mut missing = Vec::new();
     for _ in 0..6 {
-        orch.sync_all()
+        orch.sync_all_next_minute()
             .await
             .expect("bounded-skew concurrent edits should synchronize");
         missing = missing_six_device_phone_cards_by_contact_id(
