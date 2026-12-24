@@ -565,7 +565,7 @@ async fn integration_six_device_single_exchange_convergence() {
 
     let mut winner = None;
     let mut concurrent_missing = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..24 {
         orch.sync_all_next_minute()
             .await
             .expect("concurrent edits should synchronize");

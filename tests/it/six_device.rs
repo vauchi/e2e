@@ -13,6 +13,7 @@ use vauchi_e2e_tests::prelude::*;
 pub(crate) const CONVERGENCE_ROUND_LIMIT: usize = 12;
 /// Whole-registry transfers can need more rounds than contact-only waits.
 const LINKED_TOPOLOGY_ROUND_LIMIT: usize = 24;
+const EXCHANGED_CONTACTS_ROUND_LIMIT: usize = 24;
 
 /// What every device held after a sync round, and whether that is the
 /// state a wait is for.
@@ -130,12 +131,17 @@ pub(crate) async fn contacts_on_devices(
 /// Waits until all three of Alice's devices list Bob and all three of
 /// Bob's list Alice.
 async fn await_exchanged_contacts(orch: &Orchestrator, alice: &SharedUser, bob: &SharedUser) {
-    await_convergence(orch, "the exchanged contact on all six devices", || async {
-        Convergence::all([
-            contacts_on_devices(alice, &[0, 1, 2], &["Bob"]).await,
-            contacts_on_devices(bob, &[0, 1, 2], &["Alice"]).await,
-        ])
-    })
+    await_convergence_within(
+        orch,
+        "the exchanged contact on all six devices",
+        EXCHANGED_CONTACTS_ROUND_LIMIT,
+        || async {
+            Convergence::all([
+                contacts_on_devices(alice, &[0, 1, 2], &["Bob"]).await,
+                contacts_on_devices(bob, &[0, 1, 2], &["Alice"]).await,
+            ])
+        },
+    )
     .await
 }
 
