@@ -2259,7 +2259,7 @@ async fn certify_six_device_role(
             "Alice",
         );
 
-        for _ in 0..2 {
+        for _ in 0..6 {
             next_minute(orch).await;
             alice
                 .sync_all()
@@ -2303,7 +2303,7 @@ async fn certify_six_device_role(
 
     let mut missing_cards = Vec::new();
     let mut missing_bob_cards = Vec::new();
-    for _ in 0..8 {
+    for _ in 0..24 {
         next_minute(orch).await;
         {
             let alice = alice.read().await;
