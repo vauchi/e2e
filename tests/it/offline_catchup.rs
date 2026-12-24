@@ -20,7 +20,12 @@ use std::time::Duration;
 use tokio::time::sleep;
 use vauchi_e2e_tests::prelude::*;
 
-use super::six_device::{await_convergence, contacts_on_devices};
+use super::six_device::{
+    await_convergence, await_convergence_within, await_owner_topology, contacts_on_devices,
+};
+
+/// Content-limited bound for catching up multiple whole contacts and registries.
+const MULTI_CONTACT_CATCHUP_ROUNDS: usize = 24;
 
 // @scenario: sync_updates:Offline device catches up on reconnect
 /// Integration test: Offline device catches up on reconnect.
@@ -43,6 +48,7 @@ async fn integration_offline_catchup() {
     orch.link_all_devices()
         .await
         .expect("Failed to link devices");
+    await_owner_topology(&orch).await;
 
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
@@ -138,9 +144,12 @@ async fn integration_offline_catchup() {
     }
 
     // Step 4: Device A3 comes online and syncs with the others.
-    await_convergence(&orch, "A3 catching up on three contacts", || {
-        contacts_on_devices(&alice, &[2], &["Bob", "Carol", "Dave"])
-    })
+    await_convergence_within(
+        &orch,
+        "A3 catching up on three contacts",
+        MULTI_CONTACT_CATCHUP_ROUNDS,
+        || contacts_on_devices(&alice, &[2], &["Bob", "Carol", "Dave"]),
+    )
     .await;
 
     // Step 5: Verify A3 caught up, and the primary kept its contacts.
@@ -277,6 +286,7 @@ async fn integration_extended_offline() {
     orch.link_all_devices()
         .await
         .expect("Failed to link devices");
+    await_owner_topology(&orch).await;
 
     let alice = orch.user("Alice").unwrap();
     let bob = orch.user("Bob").unwrap();
@@ -363,9 +373,12 @@ async fn integration_extended_offline() {
     }
 
     // Now A2 comes online after extended offline period
-    await_convergence(&orch, "A2 catching up on two contacts", || {
-        contacts_on_devices(&alice, &[1], &["Bob", "Carol"])
-    })
+    await_convergence_within(
+        &orch,
+        "A2 catching up on two contacts",
+        MULTI_CONTACT_CATCHUP_ROUNDS,
+        || contacts_on_devices(&alice, &[1], &["Bob", "Carol"]),
+    )
     .await;
 
     // Verify device 1 (was offline) after extended catchup

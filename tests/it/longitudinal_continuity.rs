@@ -57,6 +57,10 @@ async fn integration_six_device_longitudinal_contact_continuity_certification() 
         exchanged_at + 8 * DAY,
     )
     .await;
+    set_clock(&orch, exchanged_at + 28 * DAY).await;
+    sync_rounds(&orch, CONVERGENCE_ROUNDS).await;
+    // The day-40 block follows a 12-day absence, within the notice core's
+    // 14-day receive-epoch bound (ADR-081).
     set_clock(&orch, exchanged_at + 40 * DAY).await;
     block_ends_continuity(&orch, &alice, &bob, &peers).await;
 

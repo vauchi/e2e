@@ -827,6 +827,7 @@ async fn poll_bob_devices_for_alert(
 /// relay output meanwhile.
 // @internal
 #[tokio::test]
+#[ignore = "emergency alerts are disabled for alpha (private#1509)"]
 async fn integration_six_device_emergency_alert_certification() {
     let mut orch = Orchestrator::with_config(six_device_certification_config());
     orch.start().await.expect("Failed to start orchestrator");
@@ -958,49 +959,10 @@ async fn integration_six_device_offline_catchup_converges_exact_values() {
         ..Default::default()
     });
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("all linked devices should synchronize their topology");
-    }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
+    let (alice, bob) = exchanged_six_device_pair(&mut orch).await;
     {
         let alice = alice.read().await;
         let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("Alice device should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("Bob device should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("Bob device should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("Alice device should complete exchange");
-        for _ in 0..2 {
-            next_minute(&orch).await;
-            alice.sync_all().await.expect("Alice exchange sync");
-            bob.sync_all().await.expect("Bob exchange sync");
-        }
-
         let alice_device = alice.device(1).expect("A2 should exist").clone();
         let alice_device = alice_device.read().await;
         alice_device
@@ -1078,48 +1040,7 @@ async fn integration_six_device_faulted_relay_delivery_converges_exact_values() 
         ..Default::default()
     });
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("all linked devices should synchronize their topology");
-    }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("Alice device should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("Bob device should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("Bob device should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("Alice device should complete exchange");
-    }
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("exchange state should synchronize before the outage");
-    }
+    let (alice, bob) = exchanged_six_device_pair(&mut orch).await;
 
     // This faults the application relay behind the OHTTP outer hop. The
     // updates remain local and must be retried after the same relay restarts.
@@ -1495,44 +1416,7 @@ async fn integration_six_device_personal_note_tombstone_converges_owner_only() {
         ..Default::default()
     });
     orch.start().await.expect("Failed to start orchestrator");
-    orch.add_user_split_ohttp("Alice", 3)
-        .expect("Failed to add Alice through split OHTTP");
-    orch.add_user_split_ohttp("Bob", 3)
-        .expect("Failed to add Bob through split OHTTP");
-    orch.create_all_identities()
-        .await
-        .expect("Failed to create identities");
-    orch.link_all_devices()
-        .await
-        .expect("Failed to link all six devices");
-    for _ in 0..2 {
-        orch.sync_all_next_minute()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
-
-    let alice = orch.user("Alice").expect("Alice should exist");
-    let bob = orch.user("Bob").expect("Bob should exist");
-    {
-        let alice = alice.read().await;
-        let bob = bob.read().await;
-        let alice_qr = alice
-            .generate_qr_from_device(0)
-            .await
-            .expect("A1 should start exchange");
-        let bob_qr = bob
-            .generate_qr_from_device(0)
-            .await
-            .expect("B1 should start exchange");
-        bob.complete_exchange_on_device(0, &alice_qr)
-            .await
-            .expect("B1 should complete exchange");
-        alice
-            .complete_exchange_on_device(0, &bob_qr)
-            .await
-            .expect("A1 should complete exchange");
-    }
-
+    let (alice, bob) = exchanged_six_device_pair(&mut orch).await;
     let note = "private note must never reach Bob";
     {
         let alice = alice.read().await;
@@ -1675,10 +1559,9 @@ async fn integration_six_device_personal_note_tombstone_converges_owner_only() {
 /// devices, while Bob's devices receive only the permitted presentation
 /// state and neither relay hop observes any of it.
 ///
-/// Stated boundary (owner decision 2026-09-09): the pinned core keeps label
-/// presentation overrides owner-side, so Bob still sees Alice's base name;
-/// the override markers are therefore asserted absent from Bob like every
-/// other owner-private value. ADR-020 deterministic convergence under
+/// Label names, memberships, and other owner-private state stay with Alice;
+/// the group's display-name override is presentation state that Bob receives
+/// (ADR-054). ADR-020 deterministic convergence under
 /// concurrent and clock-skewed edits is certified by
 /// `integration_six_device_concurrent_field_edits_converge` and
 /// `integration_six_device_bounded_clock_skew_converges_to_later_update`;
@@ -1888,8 +1771,8 @@ async fn integration_six_device_owner_private_state_converges() {
         );
         assert_eq!(
             view.alice_name,
-            "Alice",
-            "B{} sees Alice's base name",
+            RG10_NAME_OVERRIDE,
+            "B{} sees the display name Alice granted to his label",
             index + 1
         );
         assert_eq!(
@@ -2200,14 +2083,11 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
     orch.link_all_devices()
         .await
         .expect("Failed to link all six devices");
-    // Every round before A4 links stays on the system clock, in one minute:
-    // a pinned CLI's `device finish` runs on the system clock and refuses a
-    // link broadcast stamped more than 60 s ahead (vauchi/private#1636).
-    for _ in 0..2 {
-        orch.sync_all()
-            .await
-            .expect("linked-device topology should synchronize");
-    }
+    // Pre-A4 sync stays on the system clock: a pinned CLI's `device finish`
+    // refuses a link broadcast stamped more than 60 s ahead (private#1636).
+    orch.sync_all()
+        .await
+        .expect("linked-device topology should synchronize");
 
     let alice = orch.user("Alice").expect("Alice should exist");
     let bob = orch.user("Bob").expect("Bob should exist");
@@ -2237,12 +2117,6 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
             "Bob",
         )
     };
-    for _ in 0..2 {
-        orch.sync_all()
-            .await
-            .expect("exchange state should synchronize before replacement");
-    }
-
     let a4_index = orch
         .add_cli_device_split_ohttp("Alice")
         .await
@@ -2616,11 +2490,10 @@ const RG10_TAG: &str = "rg10-tag-marker";
 const RG10_DELETED_TAG: &str = "rg10-deleted-tag-marker";
 const RG10_NOTE: &str = "rg10-note-marker";
 /// Values that must never reach Bob's devices.
-const RG10_PRIVATE_MARKERS: [&str; 8] = [
+const RG10_PRIVATE_MARKERS: [&str; 7] = [
     RG10_REMOVED_VALUE,
     RG10_HIDDEN_VALUE,
     RG10_LABEL,
-    RG10_NAME_OVERRIDE,
     RG10_BIO_OVERRIDE,
     RG10_TAG,
     RG10_DELETED_TAG,
@@ -2761,8 +2634,13 @@ async fn bob_views(bob: &SharedUser) -> Vec<BobView> {
             .list_contacts()
             .await
             .expect("Bob device should list contacts");
+        assert_eq!(contacts.len(), 1, "Bob should hold exactly Alice's contact");
+        let alice_contact_id = contacts[0]
+            .id
+            .clone()
+            .expect("Alice's contact should be addressable");
         let alice_card = device
-            .get_contact_card(&exchanged_contact_id(&contacts, "Alice"))
+            .get_contact_card(&alice_contact_id)
             .await
             .expect("Bob device should show Alice's card")
             .expect("Bob device should hold Alice's card after exchange");
@@ -2778,7 +2656,7 @@ async fn bob_views(bob: &SharedUser) -> Vec<BobView> {
                 .await
                 .expect("Bob device should list tags"),
             note: device
-                .read_personal_note("Alice")
+                .read_personal_note(&alice_contact_id)
                 .await
                 .expect("Bob device should read its own note state"),
         });

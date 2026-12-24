@@ -37,13 +37,25 @@ impl Convergence {
 /// Runs sync rounds, each on a cohort minute of its own, until `state`
 /// reports convergence. Panics after
 /// [`CONVERGENCE_ROUND_LIMIT`] rounds with what each device held.
-pub(crate) async fn await_convergence<F, Fut>(orch: &Orchestrator, what: &str, mut state: F)
+pub(crate) async fn await_convergence<F, Fut>(orch: &Orchestrator, what: &str, state: F)
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = Convergence>,
 {
+    await_convergence_within(orch, what, CONVERGENCE_ROUND_LIMIT, state).await;
+}
+
+pub(crate) async fn await_convergence_within<F, Fut>(
+    orch: &Orchestrator,
+    what: &str,
+    rounds: usize,
+    mut state: F,
+) where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = Convergence>,
+{
     let mut held = String::new();
-    for round in 1..=CONVERGENCE_ROUND_LIMIT {
+    for round in 1..=rounds {
         orch.sync_all_next_minute()
             .await
             .expect("sync round should succeed");
@@ -54,11 +66,11 @@ where
         }
         held = observed.held;
     }
-    panic!("{what}: not converged after {CONVERGENCE_ROUND_LIMIT} sync rounds; held: {held}");
+    panic!("{what}: not converged after {rounds} sync rounds; held: {held}");
 }
 
 /// Waits until every device of every user lists all of that user's devices.
-async fn await_owner_topology(orch: &Orchestrator) {
+pub(crate) async fn await_owner_topology(orch: &Orchestrator) {
     await_convergence(orch, "linked-device topology", || owner_topology(orch)).await
 }
 
