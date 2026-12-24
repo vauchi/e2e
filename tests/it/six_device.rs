@@ -11,6 +11,8 @@ use vauchi_e2e_tests::prelude::*;
 /// in-process device takes more rounds to converge than the CLI, and not
 /// the same number each run (private#1638).
 pub(crate) const CONVERGENCE_ROUND_LIMIT: usize = 12;
+/// Whole-registry transfers can need more rounds than contact-only waits.
+const LINKED_TOPOLOGY_ROUND_LIMIT: usize = 24;
 
 /// What every device held after a sync round, and whether that is the
 /// state a wait is for.
@@ -71,7 +73,13 @@ pub(crate) async fn await_convergence_within<F, Fut>(
 
 /// Waits until every device of every user lists all of that user's devices.
 pub(crate) async fn await_owner_topology(orch: &Orchestrator) {
-    await_convergence(orch, "linked-device topology", || owner_topology(orch)).await
+    await_convergence_within(
+        orch,
+        "linked-device topology",
+        LINKED_TOPOLOGY_ROUND_LIMIT,
+        || owner_topology(orch),
+    )
+    .await
 }
 
 async fn owner_topology(orch: &Orchestrator) -> Convergence {

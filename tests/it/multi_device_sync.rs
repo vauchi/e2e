@@ -1880,6 +1880,18 @@ async fn integration_six_device_visibility_override_removal_converges() {
         bob_views(&bob).await
     );
 
+    assert!(
+        sync_until(&orch, 6, || async {
+            owner_visibilities(&alice, &alice_bob_contact_id, FIELD)
+                .await
+                .iter()
+                .all(|report| {
+                    matches!(report, Ok(state) if state.source == VisibilitySource::Override && state.visible)
+                })
+        })
+        .await,
+        "every Alice device must hold the field and its override before A2 edits it"
+    );
     {
         let alice = alice.read().await;
         alice
