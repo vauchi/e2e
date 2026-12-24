@@ -1750,22 +1750,37 @@ async fn integration_six_device_owner_private_state_converges() {
         );
     }
 
+    let expected_alice_fields = vec![
+        (
+            "email".to_string(),
+            RG10_PERMITTED_FIELD.to_string(),
+            RG10_PERMITTED_VALUE.to_string(),
+        ),
+        (
+            "email".to_string(),
+            RG10_GROUP_FIELD.to_string(),
+            RG10_GROUP_VALUE.to_string(),
+        ),
+    ];
+    assert!(
+        sync_until(&orch, 24, || {
+            let bob = bob.clone();
+            let expected = expected_alice_fields.clone();
+            async move {
+                bob_views(&bob).await.iter().all(|view| {
+                    view.alice_fields == expected && view.alice_name == RG10_NAME_OVERRIDE
+                })
+            }
+        })
+        .await,
+        "Bob's devices must receive the exact permitted fields and display-name override"
+    );
+
     let views = bob_views(&bob).await;
     for (index, view) in views.iter().enumerate() {
         assert_eq!(
             view.alice_fields,
-            vec![
-                (
-                    "email".to_string(),
-                    RG10_PERMITTED_FIELD.to_string(),
-                    RG10_PERMITTED_VALUE.to_string()
-                ),
-                (
-                    "email".to_string(),
-                    RG10_GROUP_FIELD.to_string(),
-                    RG10_GROUP_VALUE.to_string()
-                ),
-            ],
+            expected_alice_fields,
             "permitted presentation state only: B{} must hold exactly the permitted fields",
             index + 1
         );
