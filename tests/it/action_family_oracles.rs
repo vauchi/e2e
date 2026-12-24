@@ -358,6 +358,7 @@ fn qr_token(output: &str) -> String {
     panic!("no QR token in output: {output}");
 }
 
+// @internal
 #[test]
 fn qr_token_keeps_the_cohort_registry_with_the_payload() {
     let payload = format!("{}|{{\"version\":2}}", "A".repeat(320));
