@@ -3377,7 +3377,7 @@ dependencies = [
 [[package]]
 name = "vauchi-app"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -3417,7 +3417,7 @@ dependencies = [
 [[package]]
 name = "vauchi-core"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -3496,7 +3496,7 @@ dependencies = [
 [[package]]
 name = "vauchi-protocol"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.5#dc90527e17332b3a0e7052246d7fd914f93cfa73"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
 dependencies = [
  "serde",
  "serde_json",
