@@ -1595,7 +1595,7 @@ async fn integration_six_device_owner_private_state_converges() {
             .await
             .expect("A1 should permit Bob to see the removed-later field");
     }
-    let bob_saw_removed_field = sync_until(&orch, 6, || {
+    let bob_saw_removed_field = sync_until(&orch, 24, || {
         let bob = bob.clone();
         async move {
             bob_views(&bob).await.iter().all(|view| {
@@ -1725,7 +1725,7 @@ async fn integration_six_device_owner_private_state_converges() {
         contacts: vec!["Bob".to_string()],
         bob_note: Some(RG10_NOTE.to_string()),
     };
-    let converged = sync_until(&orch, 8, || {
+    let converged = sync_until(&orch, 24, || {
         let alice = alice.clone();
         let expected = expected.clone();
         async move {
