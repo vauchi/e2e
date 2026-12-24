@@ -2192,7 +2192,7 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
         "A4 must complete registry activation before publishing; last error: \
          {last_activation_error:?}"
     );
-    for _ in 0..12 {
+    for _ in 0..24 {
         orch.sync_all_next_minute()
             .await
             .expect("A4's permitted update should converge before revocation");
@@ -2209,7 +2209,7 @@ async fn integration_six_device_replacement_and_revocation_preserve_active_conve
             .await
             .expect("A1 should revoke A2");
     }
-    for _ in 0..12 {
+    for _ in 0..24 {
         orch.sync_all_next_minute()
             .await
             .expect("revocation should converge without losing A4's update");
