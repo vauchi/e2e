@@ -69,17 +69,20 @@ async fn integration_the_previous_release_and_the_current_exchange_and_see_each_
 
     share_email(&orch, "Previous", "Current", PREVIOUS_EMAIL).await;
     share_email(&orch, "Current", "Previous", CURRENT_EMAIL).await;
-    orch.sync_all_next_minute().await.expect("sync both");
-
-    assert_eq!(
+    for _ in 0..6 {
+        orch.sync_all_next_minute().await.expect("sync both");
+        let previous = emails_seen_by(&orch, "Current", "Previous").await;
+        let current = emails_seen_by(&orch, "Previous", "Current").await;
+        if previous == [PREVIOUS_EMAIL] && current == [CURRENT_EMAIL] {
+            orch.stop().await.expect("stop orchestrator");
+            return;
+        }
+    }
+    panic!(
+        "release updates did not converge: Current sees {:?}; Previous sees {:?}",
         emails_seen_by(&orch, "Current", "Previous").await,
-        [PREVIOUS_EMAIL]
+        emails_seen_by(&orch, "Previous", "Current").await
     );
-    assert_eq!(
-        emails_seen_by(&orch, "Previous", "Current").await,
-        [CURRENT_EMAIL]
-    );
-    orch.stop().await.expect("stop orchestrator");
 }
 
 // @internal

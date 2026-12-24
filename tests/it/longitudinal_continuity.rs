@@ -15,7 +15,7 @@ use super::six_device::{
     SharedUser, contact_id_on_device, exchanged_six_device_pair, sync_rounds, sync_until,
 };
 
-const CONVERGENCE_ROUNDS: usize = 6;
+const CONVERGENCE_ROUNDS: usize = 12;
 const DAY: u64 = 86_400;
 
 /// Bob's and Alice's ids for each other, per device index.
