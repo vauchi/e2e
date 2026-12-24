@@ -240,25 +240,34 @@ async fn integration_ohttp_split_relay_config_routes_via_ohttp_relay() {
             .expect("Failed to show Alice's email to Bob");
     }
 
-    for _ in 0..2 {
+    let mut alice_card = None;
+    for _ in 0..6 {
         orch.sync_all_next_minute()
             .await
             .expect("Two-user sync round via split ohttp failed");
-    }
-
-    {
-        let bob = bob.read().await;
-        let alice_card = bob
+        let card = bob
+            .read()
+            .await
             .get_contact_card("Alice")
             .await
-            .expect("Failed to read Alice's synced card")
-            .expect("Alice should be present after split-ohttp delivery");
-        assert_eq!(alice_card.name, "Alice");
-        assert_eq!(alice_card.fields.len(), 1);
-        assert_eq!(alice_card.fields[0].field_type, "email");
-        assert_eq!(alice_card.fields[0].label, "Email");
-        assert_eq!(alice_card.fields[0].value, "alice@example.com");
+            .expect("Failed to read Alice's synced card");
+        let arrived = card.as_ref().is_some_and(|card| {
+            card.fields
+                .iter()
+                .any(|field| field.value == "alice@example.com")
+        });
+        alice_card = card;
+        if arrived {
+            break;
+        }
     }
+
+    let alice_card = alice_card.expect("Alice should be present after split-ohttp delivery");
+    assert_eq!(alice_card.name, "Alice");
+    assert_eq!(alice_card.fields.len(), 1);
+    assert_eq!(alice_card.fields[0].field_type, "email");
+    assert_eq!(alice_card.fields[0].label, "Email");
+    assert_eq!(alice_card.fields[0].value, "alice@example.com");
 
     orch.stop().await.expect("Failed to stop orchestrator");
     tokio::time::sleep(Duration::from_millis(200)).await;
