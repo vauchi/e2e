@@ -356,24 +356,30 @@ async fn a_minimum_version_signal_reaches_the_client_with_a_readable_message() {
     let message = err.to_string();
     let lower = message.to_lowercase();
     assert!(
-        lower.contains("upgrade") || lower.contains("update"),
-        "client error must tell the user to upgrade/update, got: {message}"
-    );
-    assert!(
-        message.contains("99"),
-        "client error must name the required minimum version 99, got: {message}"
+        message.contains("Upgrade required: minimum version 99"),
+        "client error must surface the decoded minimum-version refusal for 99, got: {message}"
     );
     assert!(
         !message.contains("426") && !lower.contains("upgrade_required"),
         "client error must be human-readable with no raw status/wire code, got: {message}"
     );
 
-    let outer_log = orch
-        .ohttp_relay_captured_output()
-        .expect("outer OHTTP relay output captured")
-        .join("\n");
+    const FORWARD_NEEDLE: &str = "forwarding OHTTP blob to upstream gateway";
+    let mut forwarded = false;
+    let mut outer_log = String::new();
+    for _ in 0..100 {
+        outer_log = orch
+            .ohttp_relay_captured_output()
+            .expect("outer OHTTP relay output captured")
+            .join("\n");
+        if outer_log.contains(FORWARD_NEEDLE) {
+            forwarded = true;
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
     assert!(
-        outer_log.contains("forwarding OHTTP blob to upstream gateway"),
+        forwarded,
         "sync must travel through the outer OHTTP relay, log was:\n{outer_log}"
     );
 
