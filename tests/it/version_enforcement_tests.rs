@@ -296,3 +296,86 @@ async fn within_grace_client_gets_deadline_header() {
         .expect("header should be valid UTF-8");
     assert_eq!(min_hdr, "99", "X-Min-Version should match relay config");
 }
+
+// ── Scenario 7: Minimum-version signal reaches client over OHTTP ─
+
+/// SC-48 (#107): a broken signed release can be stopped by raising the
+/// relay's minimum version. With `min_version = 99` and the grace period
+/// expired, a real client syncing over the split-OHTTP route receives a
+/// readable upgrade-required error naming version 99 (not a raw HTTP or
+/// wire error code), and the outer OHTTP relay forwarded the request.
+// @internal
+#[tokio::test]
+async fn a_minimum_version_signal_reaches_the_client_with_a_readable_message() {
+    use vauchi_e2e_tests::error::E2eError;
+    use vauchi_e2e_tests::ohttp_relay_manager::OhttpRelayConfig;
+    use vauchi_e2e_tests::orchestrator::{Orchestrator, OrchestratorConfig};
+
+    let mut orch = Orchestrator::with_config(OrchestratorConfig {
+        relay_config: RelayConfig {
+            http_api_enabled: true,
+            ohttp_enabled: true,
+            version_min: Some(99),
+            version_warn: Some(99),
+            version_grace_days: Some(1),
+            version_changed_at_secs: Some(0),
+            ..Default::default()
+        },
+        ohttp_relay_config: OhttpRelayConfig {
+            log_filter: Some("debug".to_string()),
+            ..Default::default()
+        },
+        with_ohttp_relay: true,
+        ..Default::default()
+    });
+    orch.start().await.expect("start orchestrator");
+    assert_ne!(
+        orch.primary_relay_http_url().expect("relay http url"),
+        orch.ohttp_relay_url().expect("ohttp relay url"),
+        "split-OHTTP route must use distinct gateway and outer-relay origins"
+    );
+
+    orch.add_user("Alice", 1).expect("add Alice");
+    orch.create_all_identities()
+        .await
+        .expect("create Alice's identity");
+
+    let alice = orch.user("Alice").expect("Alice exists");
+    let err = alice
+        .read()
+        .await
+        .sync_all()
+        .await
+        .expect_err("client below min_version 99 must be refused on sync");
+
+    assert!(
+        !matches!(err, E2eError::SyncTooSoon { .. }),
+        "refusal must be version enforcement, not SyncTooSoon: {err:?}"
+    );
+
+    let message = err.to_string();
+    let lower = message.to_lowercase();
+    assert!(
+        lower.contains("upgrade") || lower.contains("update"),
+        "client error must tell the user to upgrade/update, got: {message}"
+    );
+    assert!(
+        message.contains("99"),
+        "client error must name the required minimum version 99, got: {message}"
+    );
+    assert!(
+        !message.contains("426") && !lower.contains("upgrade_required"),
+        "client error must be human-readable with no raw status/wire code, got: {message}"
+    );
+
+    let outer_log = orch
+        .ohttp_relay_captured_output()
+        .expect("outer OHTTP relay output captured")
+        .join("\n");
+    assert!(
+        outer_log.contains("forwarding OHTTP blob to upstream gateway"),
+        "sync must travel through the outer OHTTP relay, log was:\n{outer_log}"
+    );
+
+    orch.stop().await.expect("stop orchestrator");
+}
