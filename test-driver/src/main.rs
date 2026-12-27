@@ -57,6 +57,7 @@ fn try_init_i18n() {
         }
     }
 
+    // nosemgrep: rust.lang.security.current-exe.current-exe — locates install-layout locales dir (vauchi/private#792)
     if let Some(dir) = std::env::current_exe()
         .ok()
         .as_deref()
