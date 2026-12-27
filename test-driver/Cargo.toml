@@ -17,8 +17,8 @@ path = "src/main.rs"
 [dependencies]
 vauchi-cli-display = { git = "https://gitlab.com/vauchi/cli-display.git", rev = "e2192cbefc5299747aaa792e4bdec2214684bb58", version = "=0.5.0" }
 # Test-only Core client; ci/pins.env holds this on the cohort's Core tag.
-vauchi-core = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.113.0-dev.6", version = "=0.113.0", features = ["testing"] }
-vauchi-app = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.113.0-dev.6", version = "=0.113.0", features = ["network-native-tls"] }
+vauchi-core = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.113.0-dev.13", version = "=0.113.0", features = ["testing"] }
+vauchi-app = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.113.0-dev.13", version = "=0.113.0", features = ["network-native-tls"] }
 
 # CLI framework
 clap = { version = "4", features = ["derive", "env"] }

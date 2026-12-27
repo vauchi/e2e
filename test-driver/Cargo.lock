@@ -3377,7 +3377,7 @@ dependencies = [
 [[package]]
 name = "vauchi-app"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.13#4ddd5c96e797c8185e417485f223b7c50df557c4"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -3417,7 +3417,7 @@ dependencies = [
 [[package]]
 name = "vauchi-core"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.13#4ddd5c96e797c8185e417485f223b7c50df557c4"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -3496,7 +3496,7 @@ dependencies = [
 [[package]]
 name = "vauchi-protocol"
 version = "0.113.0"
-source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.6#b38a38efb7dbc6e333aa3d410234e5214e561049"
+source = "git+https://gitlab.com/vauchi/core.git?tag=v0.113.0-dev.13#4ddd5c96e797c8185e417485f223b7c50df557c4"
 dependencies = [
  "serde",
  "serde_json",
@@ -3605,7 +3605,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.48.0",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
