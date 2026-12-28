@@ -58,6 +58,7 @@ mod recovery_flow;
 mod recovery_wire;
 mod relay_failover;
 mod resistance_features;
+mod root_delegated_recovery_e2e;
 mod seeded_contacts;
 mod shred_purge_relay;
 mod six_device;
