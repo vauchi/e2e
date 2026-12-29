@@ -47,6 +47,9 @@ fn add_contact(v: &Vauchi, name: &str, seed: u8) -> String {
     id
 }
 
+// @claim: S16
+// @claim: S17
+// @claim: S20
 // @scenario: root_delegated_recovery :: Recovery preserves contact privacy rules and avoids recovery-specific relay bursts
 // @scenario: root_delegated_recovery :: Routine device replacement with the root preserves retained devices and retires the lost phone
 // @scenario: root_delegated_recovery :: Two-of-three guardian recovery rotates both recovery roots atomically
