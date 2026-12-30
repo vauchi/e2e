@@ -179,3 +179,142 @@ async fn integration_full_backup_restore_preserves_sharing_and_two_way_updates()
     outer.stop().await;
     relays.stop_all().await;
 }
+
+// @scenario: backup_format_versioning :: Full backup refuses a weak password
+#[tokio::test]
+async fn integration_full_backup_refuses_weak_password() {
+    let alice = CliDevice::new("Alice", "http://127.0.0.1:1").unwrap();
+    alice.create_identity("Alice").await.unwrap();
+    let err = alice.export_full_backup("password1").await.unwrap_err();
+    assert!(
+        !err.to_string().is_empty(),
+        "weak password must be rejected with a clear error"
+    );
+    let strong_path = alice
+        .export_full_backup("correct-horse-battery-staple")
+        .await
+        .unwrap();
+    assert!(
+        std::path::Path::new(&strong_path).is_file(),
+        "strong password backup must still succeed after weak password refusal"
+    );
+}
+
+// @scenario: backup_format_versioning :: Unknown version byte is rejected
+// @scenario: backup_format_versioning :: Corrupted backup is detected
+// @scenario: backup_format_versioning :: Full backup import is atomic
+#[tokio::test]
+async fn integration_full_backup_rejects_bad_files_atomically_and_allows_retry() {
+    let alice = CliDevice::new("Alice", "http://127.0.0.1:1").unwrap();
+    alice.create_identity("Alice").await.unwrap();
+    let public_id = alice.get_public_id().await.unwrap();
+    let good_backup = alice
+        .export_full_backup("correct-horse-battery-staple")
+        .await
+        .unwrap();
+    let bytes = std::fs::read(&good_backup).unwrap();
+    let scratch = tempfile::tempdir().unwrap();
+
+    let unknown_version_path = scratch.path().join("unknown_version.vauchi");
+    let mut unknown = bytes.clone();
+    unknown[0] = 0xFF;
+    std::fs::write(&unknown_version_path, &unknown).unwrap();
+
+    let corrupt_path = scratch.path().join("corrupt.vauchi");
+    let mut corrupt = bytes.clone();
+    let last = corrupt.len() - 1;
+    corrupt[last] ^= 0xAA;
+    std::fs::write(&corrupt_path, &corrupt).unwrap();
+
+    let truncated_path = scratch.path().join("truncated.vauchi");
+    std::fs::write(&truncated_path, &bytes[..bytes.len() / 2]).unwrap();
+
+    let missing_path = scratch.path().join("does_not_exist.vauchi");
+
+    let target = CliDevice::new("Alice restored", "http://127.0.0.1:1").unwrap();
+    assert!(!target.has_identity().await);
+
+    for (label, bad_path) in [
+        ("missing", &missing_path),
+        ("unknown version", &unknown_version_path),
+        ("corrupted", &corrupt_path),
+        ("truncated", &truncated_path),
+    ] {
+        let err = target
+            .import_full_backup(bad_path.to_str().unwrap(), "correct-horse-battery-staple")
+            .await
+            .unwrap_err();
+        assert!(!err.to_string().is_empty(), "{label} backup must fail");
+        assert!(
+            !target.has_identity().await,
+            "{label} backup must leave no partial identity"
+        );
+    }
+
+    target
+        .import_full_backup(&good_backup, "correct-horse-battery-staple")
+        .await
+        .unwrap();
+    assert_eq!(target.get_public_id().await.unwrap(), public_id);
+}
+
+// @scenario: backup_recovery :: Full backup and restore work while Offline mode is enabled
+#[test]
+fn integration_offline_mode_blocks_all_relay_traffic() {
+    use super::ohttp_fail_closed_matrix::{HostileServer, KeyMode, run_cli};
+
+    let inner = HostileServer::start(KeyMode::Empty);
+    let outer = HostileServer::start(KeyMode::Empty);
+    let inner_url = inner.url();
+    let outer_url = outer.url();
+
+    let alice_dir = tempfile::tempdir().unwrap();
+    let restore_dir = tempfile::tempdir().unwrap();
+    let backup_path = alice_dir.path().join("offline.vauchi");
+    let backup_str = backup_path.to_str().unwrap();
+
+    let envs = [
+        ("VAUCHI_OFFLINE", "true"),
+        ("VAUCHI_RELAY_URL", inner_url.as_str()),
+        ("VAUCHI_OHTTP_RELAY_URL", outer_url.as_str()),
+        ("VAUCHI_BACKUP_PASSWORD", "correct-horse-battery-staple"),
+    ];
+
+    let init = run_cli(&["init", "Alice"], &envs, alice_dir.path());
+    assert!(
+        init.success,
+        "init must work offline: stdout={} stderr={}",
+        init.stdout, init.stderr
+    );
+
+    let export = run_cli(&["export", backup_str, "--full"], &envs, alice_dir.path());
+    assert!(
+        export.success,
+        "full backup export must work offline: stdout={} stderr={}",
+        export.stdout, export.stderr
+    );
+
+    let import = run_cli(&["import", backup_str, "--full"], &envs, restore_dir.path());
+    assert!(
+        import.success,
+        "full backup import must work offline: stdout={} stderr={}",
+        import.stdout, import.stderr
+    );
+
+    let sync = run_cli(&["sync"], &envs, restore_dir.path());
+    assert!(
+        !sync.success,
+        "sync must be refused while Offline mode is enabled"
+    );
+
+    assert!(
+        inner.recorded().is_empty(),
+        "Offline mode must send zero requests to the relay: {:?}",
+        inner.recorded()
+    );
+    assert!(
+        outer.recorded().is_empty(),
+        "Offline mode must send zero requests to the outer OHTTP hop: {:?}",
+        outer.recorded()
+    );
+}
