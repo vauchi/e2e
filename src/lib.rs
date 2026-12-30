@@ -65,8 +65,6 @@ pub mod ohttp_relay_manager;
 pub mod orchestrator;
 pub mod relay_clock;
 pub mod relay_manager;
-pub mod report;
-pub mod scenario;
 pub mod subprocess_log;
 mod test_clock;
 pub mod test_logging;
@@ -83,8 +81,6 @@ pub mod prelude {
     pub use crate::ohttp_relay_manager::{OhttpRelayConfig, OhttpRelayManager};
     pub use crate::orchestrator::{Orchestrator, OrchestratorConfig};
     pub use crate::relay_manager::{RelayConfig, RelayInstance, RelayManager};
-    pub use crate::report::{JunitReport, TestSummary};
-    pub use crate::scenario::{Scenario, ScenarioContext};
     pub use crate::user::User;
 
     // YAML scenario types

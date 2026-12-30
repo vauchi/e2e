@@ -22,10 +22,6 @@ flame = ["dep:tracing-flame"]
 # Keep terminal automation dependencies out of device-free builds.
 tui = ["dep:portable-pty", "dep:regex", "dep:vt100"]
 
-# Build the seed-contacts helper bin. Off by default to keep fake/rand and the
-# darling 0.20 subtree out of the default integration-test build.
-seed-contacts = ["dep:fake", "dep:rand"]
-
 [dependencies]
 # Equals CORE_TAG in ci/pins.env: the relay and CLI e2e builds sit at
 # commits that pin this same tag, so the set runs one Core
@@ -88,12 +84,6 @@ zeroize = "1"
 # the same crate and version Core decodes camera frames with.
 image = { version = "0.25", default-features = false, features = ["png"] }
 
-# Random number generation for seeding contacts (optional — enable `seed-contacts` feature)
-rand = { version = "0.8", optional = true }
-
-# Fake data generation for seeding contacts (optional — enable `seed-contacts` feature)
-fake = { version = "3", features = ["derive"], optional = true }
-
 [dev-dependencies]
 cucumber = "0.21"
 vauchi-core = { git = "https://gitlab.com/vauchi/core.git", tag = "v0.113.0-dev.13", version = "=0.113.0", features = ["testing"] }
@@ -121,12 +111,6 @@ socket2 = { version = "0.5", features = ["all"] }
 
 # QR fixtures for the Maestro screenshot reader
 qrcode = { version = "0.14", default-features = false }
-
-[[bin]]
-name = "seed-contacts"
-path = "src/bin/seed_contacts.rs"
-required-features = ["seed-contacts"]
-
 
 # Development profile: fast builds, backtraces work (matches core)
 [profile.dev]
