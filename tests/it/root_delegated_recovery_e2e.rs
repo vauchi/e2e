@@ -403,3 +403,313 @@ async fn root_delegated_multi_device_lifecycle_survives_restarts_with_zero_relay
 
     relays.stop_all().await;
 }
+
+// @claim: S17
+// @scenario: root_delegated_recovery :: Invalid, single, duplicate, expired, or mixed-ceremony guardian releases are rejected
+#[tokio::test(flavor = "multi_thread")]
+async fn root_delegated_recovery_refuses_single_guardian_share_and_leaves_no_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let p1_path = dir.path().join("alice_p1.db");
+    let p3_path = dir.path().join("alice_p3.db");
+    let g_paths = [
+        dir.path().join("g1.db"),
+        dir.path().join("g2.db"),
+        dir.path().join("g3.db"),
+    ];
+    let k_p1 = SymmetricKey::generate();
+    let k_p3 = SymmetricKey::generate();
+    let k_g = [
+        SymmetricKey::generate(),
+        SymmetricKey::generate(),
+        SymmetricKey::generate(),
+    ];
+
+    let mut alice =
+        Vauchi::new(VauchiConfig::with_storage_path(p1_path).with_storage_key(k_p1)).unwrap();
+    let setup = alice
+        .create_root_delegated_identity("Alice", "Phone 1")
+        .unwrap();
+    let emerg_seed = *setup.emergency_seed_payload().seed();
+    let emerg_fp = emergency_pk_fingerprint(setup.emergency_pk().as_bytes()).unwrap();
+    let g_ids = [
+        add_contact(&alice, "G1", 0x21),
+        add_contact(&alice, "G2", 0x22),
+        add_contact(&alice, "G3", 0x23),
+    ];
+    let ceremony_id = [0xC2; 16];
+    let g_kems = [
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+    ];
+    alice
+        .designate_root_delegated_guardians(ceremony_id, [&g_ids[0], &g_ids[1], &g_ids[2]])
+        .unwrap();
+    let pkgs = alice
+        .prepare_local_guardian_distribution(
+            &emerg_seed,
+            ceremony_id,
+            [
+                (&g_ids[0], &g_kems[0].public_key()),
+                (&g_ids[1], &g_kems[1].public_key()),
+                (&g_ids[2], &g_kems[2].public_key()),
+            ],
+        )
+        .unwrap();
+
+    for i in 0..3 {
+        let mut g = Vauchi::new(
+            VauchiConfig::with_storage_path(g_paths[i].clone()).with_storage_key(k_g[i].clone()),
+        )
+        .unwrap();
+        g.create_root_delegated_identity(&format!("G{}", i + 1), "Phone")
+            .unwrap();
+        g.store_kept_guardian_share(&g_kems[i], &pkgs[i].envelope)
+            .unwrap();
+    }
+
+    let g1 = Vauchi::new(
+        VauchiConfig::with_storage_path(g_paths[0].clone()).with_storage_key(k_g[0].clone()),
+    )
+    .unwrap();
+    let mut p3 = Vauchi::new(
+        VauchiConfig::with_storage_path(p3_path.clone()).with_storage_key(k_p3.clone()),
+    )
+    .unwrap();
+    let sess = p3.start_guardian_recovery_challenge(600).unwrap();
+
+    // Unhappy path: guardian rejects a wrong SAS and a wrong ceremony ID.
+    let bad_sas = if sess.sas() == "000000" {
+        "111111"
+    } else {
+        "000000"
+    };
+    assert!(
+        g1.approve_and_release_guardian_share(&ceremony_id, sess.challenge(), bad_sas)
+            .is_err(),
+        "guardian must refuse a mismatched SAS"
+    );
+    assert!(
+        g1.approve_and_release_guardian_share(&[0xEE; 16], sess.challenge(), sess.sas())
+            .is_err(),
+        "guardian must refuse an unknown ceremony ID"
+    );
+
+    // Unhappy path: 1-of-3 guardian shares cannot reconstruct E or create an identity on Phone 3.
+    let rel1 = g1
+        .approve_and_release_guardian_share(&ceremony_id, sess.challenge(), sess.sas())
+        .unwrap();
+    assert!(
+        p3.complete_guardian_emergency_rotation(
+            sess,
+            *setup.identity_id(),
+            Some(emerg_fp),
+            0,
+            &[],
+            vec![*setup.device_id()],
+            &[rel1],
+            "Alice",
+        )
+        .is_err(),
+        "1-of-3 guardian share release must fail"
+    );
+    drop(p3);
+
+    let p3_reopened =
+        Vauchi::new(VauchiConfig::with_storage_path(p3_path).with_storage_key(k_p3)).unwrap();
+    assert!(
+        p3_reopened.own_card().unwrap().is_none(),
+        "failed 1-of-3 recovery must persist no identity or own card"
+    );
+}
+
+// @claim: S16
+// @claim: S17
+// @scenario: root_delegated_recovery :: Stale sequences, conflicting authorizations, and unknown versions fail closed
+#[tokio::test(flavor = "multi_thread")]
+async fn root_delegated_contact_refuses_forged_and_replayed_emergency_rotation() {
+    let dir = tempfile::tempdir().unwrap();
+    let bob_path = dir.path().join("bob.db");
+    let k_bob = SymmetricKey::generate();
+
+    let mut alice = Vauchi::in_memory().unwrap();
+    let setup = alice
+        .create_root_delegated_identity("Alice", "Phone 1")
+        .unwrap();
+    let emerg_seed = *setup.emergency_seed_payload().seed();
+    let emerg_fp = emergency_pk_fingerprint(setup.emergency_pk().as_bytes()).unwrap();
+    let g_ids = [
+        add_contact(&alice, "G1", 0x31),
+        add_contact(&alice, "G2", 0x32),
+        add_contact(&alice, "G3", 0x33),
+    ];
+    let ceremony_id = [0xC3; 16];
+    let g_kems = [
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+    ];
+    alice
+        .designate_root_delegated_guardians(ceremony_id, [&g_ids[0], &g_ids[1], &g_ids[2]])
+        .unwrap();
+    let pkgs = alice
+        .prepare_local_guardian_distribution(
+            &emerg_seed,
+            ceremony_id,
+            [
+                (&g_ids[0], &g_kems[0].public_key()),
+                (&g_ids[1], &g_kems[1].public_key()),
+                (&g_ids[2], &g_kems[2].public_key()),
+            ],
+        )
+        .unwrap();
+    let mut guardians = Vec::new();
+    for i in 0..3 {
+        let mut g = Vauchi::in_memory().unwrap();
+        g.create_root_delegated_identity(&format!("G{}", i + 1), "Phone")
+            .unwrap();
+        g.store_kept_guardian_share(&g_kems[i], &pkgs[i].envelope)
+            .unwrap();
+        guardians.push(g);
+    }
+
+    // Bob pins Alice on disk.
+    let mut bob = Vauchi::new(
+        VauchiConfig::with_storage_path(bob_path.clone()).with_storage_key(k_bob.clone()),
+    )
+    .unwrap();
+    bob.create_root_delegated_identity("Bob", "Phone").unwrap();
+    let alice_on_bob = add_contact(&bob, "Alice", 0xA2);
+    bob.pin_contact_root_delegated_identity(
+        &alice_on_bob,
+        *setup.identity_id(),
+        setup.root_pk().clone(),
+        setup.emergency_pk().clone(),
+        setup.initial_registry(),
+        std::slice::from_ref(setup.initial_device_cert()),
+    )
+    .unwrap();
+
+    // Attacker creates a separate identity and attempts a forged emergency rotation for Alice.
+    let mut mallory = Vauchi::in_memory().unwrap();
+    let m_setup = mallory
+        .create_root_delegated_identity("Mallory", "Evil")
+        .unwrap();
+    let m_emerg_seed = *m_setup.emergency_seed_payload().seed();
+    let mg_ids = [
+        add_contact(&mallory, "MG1", 0x41),
+        add_contact(&mallory, "MG2", 0x42),
+        add_contact(&mallory, "MG3", 0x43),
+    ];
+    let m_ceremony = [0xD3; 16];
+    let mg_kems = [
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+        HybridKemKeyPair::generate(),
+    ];
+    mallory
+        .designate_root_delegated_guardians(m_ceremony, [&mg_ids[0], &mg_ids[1], &mg_ids[2]])
+        .unwrap();
+    let m_pkgs = mallory
+        .prepare_local_guardian_distribution(
+            &m_emerg_seed,
+            m_ceremony,
+            [
+                (&mg_ids[0], &mg_kems[0].public_key()),
+                (&mg_ids[1], &mg_kems[1].public_key()),
+                (&mg_ids[2], &mg_kems[2].public_key()),
+            ],
+        )
+        .unwrap();
+    let mut m_guardians = Vec::new();
+    for i in 0..3 {
+        let mut g = Vauchi::in_memory().unwrap();
+        g.create_root_delegated_identity(&format!("MG{}", i + 1), "Phone")
+            .unwrap();
+        g.store_kept_guardian_share(&mg_kems[i], &m_pkgs[i].envelope)
+            .unwrap();
+        m_guardians.push(g);
+    }
+    let mut mallory_new = Vauchi::in_memory().unwrap();
+    let m_sess = mallory_new.start_guardian_recovery_challenge(600).unwrap();
+    let m_rel0 = m_guardians[0]
+        .approve_and_release_guardian_share(&m_ceremony, m_sess.challenge(), m_sess.sas())
+        .unwrap();
+    let m_rel1 = m_guardians[1]
+        .approve_and_release_guardian_share(&m_ceremony, m_sess.challenge(), m_sess.sas())
+        .unwrap();
+    let forged = mallory_new
+        .complete_guardian_emergency_rotation(
+            m_sess,
+            *setup.identity_id(),
+            None,
+            0,
+            &[],
+            vec![*setup.device_id()],
+            &[m_rel0, m_rel1],
+            "Alice",
+        )
+        .unwrap();
+
+    assert!(
+        bob.accept_contact_emergency_rotation(
+            &alice_on_bob,
+            forged.rotation_cert(),
+            std::slice::from_ref(forged.new_device_cert()),
+        )
+        .is_err(),
+        "contact must reject an emergency rotation signed by a different emergency root"
+    );
+
+    // Original Alice's daily update must still verify after the rejected forgery.
+    let pre_upd = alice
+        .sign_daily_update_with_device_key(1, b"still-alice")
+        .unwrap();
+    bob.verify_contact_daily_update(&alice_on_bob, &pre_upd)
+        .unwrap();
+
+    // Real 2-of-3 rotation applies once, replay is idempotent, and retired device updates fail.
+    let mut p3 = Vauchi::in_memory().unwrap();
+    let sess = p3.start_guardian_recovery_challenge(600).unwrap();
+    let rel1 = guardians[0]
+        .approve_and_release_guardian_share(&ceremony_id, sess.challenge(), sess.sas())
+        .unwrap();
+    let rel2 = guardians[2]
+        .approve_and_release_guardian_share(&ceremony_id, sess.challenge(), sess.sas())
+        .unwrap();
+    let rotated = p3
+        .complete_guardian_emergency_rotation(
+            sess,
+            *setup.identity_id(),
+            Some(emerg_fp),
+            0,
+            &[],
+            vec![*setup.device_id()],
+            &[rel1, rel2],
+            "Alice",
+        )
+        .unwrap();
+    assert_eq!(
+        bob.accept_contact_emergency_rotation(
+            &alice_on_bob,
+            rotated.rotation_cert(),
+            std::slice::from_ref(rotated.new_device_cert()),
+        )
+        .unwrap(),
+        CertificateApplyOutcome::Applied
+    );
+    assert_eq!(
+        bob.accept_contact_emergency_rotation(
+            &alice_on_bob,
+            rotated.rotation_cert(),
+            std::slice::from_ref(rotated.new_device_cert()),
+        )
+        .unwrap(),
+        CertificateApplyOutcome::DuplicateIdempotent
+    );
+    assert!(
+        bob.verify_contact_daily_update(&alice_on_bob, &pre_upd)
+            .is_err(),
+        "retired device updates must fail after valid emergency rotation"
+    );
+}
