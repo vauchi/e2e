@@ -62,7 +62,7 @@ reason = """\
 id = "RUSTSEC-2026-0620"
 reason = """\
   issue=vauchi/private#1428; owner=maintainer; class=vulnerability; \
-  introduced=2026-11-29; review-by=2026-12-29; exit=the lockfile holds \
+  introduced=2026-11-29; review-by=2027-01-30; exit=the lockfile holds \
   curve25519-dalek 5.1 or later (ed25519-dalek 3, x25519-dalek 3, ohttp \
   0.8, the spake2 fork); curve25519-dalek 4.1.3, through vauchi-core \
   v0.112.0, compiles its AVX-512 backend only under a nightly rustc \
