@@ -746,7 +746,9 @@ test:release-rg15:
 # Selected: identity creation, repeated Contacts reads, and TUI Link exchange
 # — the camera-less pasted-peer-link route (core !1592, in 0.67.0) driven as
 # an asymmetric Link ceremony (Alice shares, Bob pastes), see
-# src/orchestrator.rs::exchange_link.
+# src/orchestrator.rs::exchange_link. Omits integration_tui_to_tui_device_link
+# until the TUI driver supports ADR-089 root-signed device authorization
+# (vauchi/private#1664, same as core's ci/e2e-tui-journey.sh).
 test:tui-journey:
   extends: [.linux-runner, .timeout-cold-rebuild]
   stage: test
@@ -793,7 +795,7 @@ test:tui-journey:
     # against their own Core (ci/tui-journey.sh, vauchi/private#1297).
     - >-
       sh ci/tui-journey.sh "${TMPDIR:-/tmp}/tui-journey-${CI_JOB_ID}"
-      -E 'test(/cross_platform::test_tui_create_identity/) + test(/cross_platform::test_tui_list_contacts_when_contacts_are_already_visible/) + test(/cross_platform::integration_tui_to_tui_link_exchange/) + test(/cross_platform::integration_tui_to_tui_device_link/) + test(/screen_snapshot/) + test(/device::tui_pty::tests::/)'
+      -E 'test(/cross_platform::test_tui_create_identity/) + test(/cross_platform::test_tui_list_contacts_when_contacts_are_already_visible/) + test(/cross_platform::integration_tui_to_tui_link_exchange/) + test(/screen_snapshot/) + test(/device::tui_pty::tests::/)'
       2>&1 | tee tui-journey-results.txt
   after_script:
     # Persistent shell runners keep the workspace between jobs; the
